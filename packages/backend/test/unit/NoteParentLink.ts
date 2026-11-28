@@ -75,7 +75,7 @@ describe('Note parent link', () => {
 		const note = await noteCreateService.create(user, {
 			apMentions: [],
 			apHashtags: [],
-			apEmojis: [],
+			apEmojis: {},
 			uri: uniqueUri(),
 			...data,
 		}, true);
@@ -564,7 +564,7 @@ describe('Note parent link', () => {
 				localOnly: true,
 				apMentions: [muting, notMuting],
 				apHashtags: [],
-				apEmojis: [],
+				apEmojis: {},
 			}, false);
 
 			expect(reply.replyId).toBe(UNREFERENCEABLE_NOTE_ID);
@@ -929,7 +929,7 @@ describe('Note parent link', () => {
 				uri: uniqueUri(),
 				apMentions: [mentioned],
 				apHashtags: [],
-				apEmojis: [],
+				apEmojis: {},
 			}, false);
 
 			expect(reply.threadId).toBe(root.id);

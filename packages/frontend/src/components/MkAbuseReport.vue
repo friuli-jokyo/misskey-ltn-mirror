@@ -44,7 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template #icon><i class="ti ti-message-2"></i></template>
 			<template #label>{{ i18n.ts.details }}</template>
 			<div class="_gaps_s">
-				<Mfm :text="report.comment" :linkNavigationBehavior="'window'"/>
+				<Mfm :text="report.comment" :linkNavigationBehavior="'window'" :emojiUrls="report.emojis" :emojiIds="report.emojiIds"/>
 			</div>
 		</MkFolder>
 

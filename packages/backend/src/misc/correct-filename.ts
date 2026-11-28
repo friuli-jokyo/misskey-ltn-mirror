@@ -16,7 +16,7 @@ const targetExtsToSkip = new Set([
 	'.7z',
 ]);
 
-const extRegExp = /\.[0-9a-zA-Z]+$/i;
+export const extRegExp = /\.[0-9a-zA-Z]+$/i;
 
 /**
  * 与えられた拡張子とファイル名が一致しているかどうかを確認し、

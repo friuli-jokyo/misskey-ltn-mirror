@@ -26,7 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:label="i18n.ts.showMutedWord"
 							:keywords="['show']"
 						>
-							<MkSwitch v-model="showSoftWordMutedWord">{{ i18n.ts.showMutedWord }}</MkSwitch>
+							<XShowSoftWordMutedWord/>
 						</SearchMarker>
 
 						<XWordMute :muted="$i.mutedWords" @save="saveMutedWords"/>
@@ -172,7 +172,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, markRaw } from 'vue';
+import { ref, computed, markRaw } from 'vue';
 import * as Misskey from 'misskey-js';
 import XEmojiMute from './mute-block.emoji-mute.vue';
 import XInstanceMute from './mute-block.instance-mute.vue';
@@ -187,11 +187,9 @@ import { instance } from '@/instance.js';
 import { ensureSignin } from '@/i.js';
 import MkInfo from '@/components/MkInfo.vue';
 import MkFolder from '@/components/MkFolder.vue';
-import MkSwitch from '@/components/MkSwitch.vue';
-import { prefer } from '@/preferences.js';
 import MkFeatureBanner from '@/components/MkFeatureBanner.vue';
 import { Paginator } from '@/utility/paginator.js';
-import { suggestReload } from '@/utility/reload-suggest.js';
+import XShowSoftWordMutedWord from '@/preferences/controls/showSoftWordMutedWord.vue';
 
 const $i = ensureSignin();
 
@@ -210,14 +208,6 @@ const blockingPaginator = markRaw(new Paginator('blocking/list', {
 const expandedRenoteMuteItems = ref<string[]>([]);
 const expandedMuteItems = ref<string[]>([]);
 const expandedBlockItems = ref<string[]>([]);
-
-const showSoftWordMutedWord = prefer.model('showSoftWordMutedWord');
-
-watch([
-	showSoftWordMutedWord,
-], () => {
-	suggestReload();
-});
 
 async function unrenoteMute(user: Misskey.entities.UserDetailed, ev: PointerEvent) {
 	os.popupMenu([{

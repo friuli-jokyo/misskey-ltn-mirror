@@ -18,6 +18,7 @@ import { showMachineInfo } from '@/misc/show-machine-info.js';
 import { envOption } from '@/env.js';
 import { initTelemetry, shutdownTelemetry } from '@/core/telemetry/telemetry-registry.js';
 import { QueueModule } from '@/core/QueueModule.js';
+import { lowerThreadPriority } from '@/queue/queue-pace.js';
 import { initExtraThreadPool, jobQueue, server } from './common.js';
 import { installShutdownSignalHandlers } from './shutdown-handler.js';
 
@@ -110,6 +111,7 @@ export async function masterMain() {
 			// そのため、メインプロセスでも直接listenするとポートの競合が発生して起動に失敗してしまう。
 			// see: https://nodejs.org/api/cluster.html#cluster
 		} else if (envOption.onlyQueue) {
+			lowerThreadPriority();
 			jobQueueApp = await jobQueue();
 		} else {
 			serverApp = await server();
@@ -122,6 +124,7 @@ export async function masterMain() {
 		if (envOption.onlyServer) {
 			serverApp = await server();
 		} else if (envOption.onlyQueue) {
+			lowerThreadPriority();
 			jobQueueApp = await jobQueue();
 		} else {
 			serverApp = await server();

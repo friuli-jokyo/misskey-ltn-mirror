@@ -12,6 +12,7 @@ import { RoleService } from '@/core/RoleService.js';
 import { IdService } from '@/core/IdService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import type { MiLocalUser } from '@/models/User.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class ClipService {
@@ -39,6 +40,7 @@ export class ClipService {
 		private roleService: RoleService,
 		private idService: IdService,
 		private globalEventService: GlobalEventService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -84,6 +86,7 @@ export class ClipService {
 			name: name,
 			isPublic: isPublic,
 			description: description,
+			emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [name, description]),
 		});
 
 		return clip;
@@ -104,6 +107,12 @@ export class ClipService {
 			name: name,
 			description: description,
 			isPublic: isPublic,
+			...(name !== undefined || description !== undefined ? {
+				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [
+					name !== undefined ? name : clip.name,
+					description !== undefined ? description : clip.description,
+				]),
+			} : {}),
 		});
 
 		this.publishUpdated(clip.id);

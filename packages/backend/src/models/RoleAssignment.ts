@@ -22,7 +22,7 @@ export class MiRoleAssignment {
 	public userId: MiUser['id'];
 
 	@ManyToOne(() => MiUser, {
-		onDelete: 'CASCADE',
+		createForeignKeyConstraints: false,
 	})
 	@JoinColumn()
 	public user: MiUser | null;

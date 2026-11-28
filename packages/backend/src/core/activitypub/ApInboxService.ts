@@ -204,10 +204,10 @@ export class ApInboxService {
 		const note = await this.apNoteService.fetchNote(targetUri);
 		if (!note) return `skip: target note not found ${targetUri}`;
 
-		await this.apNoteService.extractEmojis(activity.tag ?? [], actor.host).catch(() => null);
+		const emojis = await this.apNoteService.extractEmojis(activity.tag ?? [], actor.host).catch(() => []);
 
 		try {
-			await this.reactionService.create(actor, note, activity._misskey_reaction ?? activity.content ?? activity.name);
+			await this.reactionService.create(actor, note, activity._misskey_reaction ?? activity.content ?? activity.name, Object.fromEntries(emojis.map(emoji => [emoji.name, emoji.id])));
 			return 'ok';
 		} catch (err) {
 			if (err instanceof IdentifiableError && err.id === '51c42bb4-931a-456b-bff7-e5a8a70dd298') {
@@ -308,6 +308,7 @@ export class ApInboxService {
 		switch (target.type) {
 			case 'note': {
 				if (isRenote(target.note) && !isQuote(target.note)) return 'skip: announce target is a pure renote';
+				if (target.note.userHost === null && target.note.localOnly) return 'skip: invalid actor for this activity';
 				if (!await this.noteEntityService.isVisibleForMe(target.note, actor.id)) return 'skip: invalid actor for this activity';
 				return await this.createRenote(actor, activity, { renote: target.note }, resolver);
 			}

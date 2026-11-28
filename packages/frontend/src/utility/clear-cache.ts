@@ -8,6 +8,7 @@ import { misskeyApiGet } from '@/utility/misskey-api.js';
 import * as os from '@/os.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { fetchCustomEmojis } from '@/custom-emojis.js';
+import { $i } from '@/i.js';
 import { fetchInstance } from '@/instance.js';
 import { clearAppliedThemeCache } from '@/theme.js';
 
@@ -22,6 +23,6 @@ export async function clearCache() {
 		// ignore
 	});
 	await fetchInstance(true);
-	await fetchCustomEmojis(true);
+	await fetchCustomEmojis(true, $i?.id ?? null);
 	unisonReload();
 }

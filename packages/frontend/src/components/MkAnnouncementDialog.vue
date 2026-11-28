@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</span>
 			<span :class="$style.title">{{ announcement.title }}</span>
 		</div>
-		<div :class="$style.text"><Mfm :text="announcement.text"/></div>
+		<div :class="$style.text"><Mfm :text="announcement.text" :emojiUrls="announcement.emojis" :emojiIds="announcement.emojiIds"/></div>
 		<div ref="bottomEl"></div>
 		<div :class="$style.footer">
 			<MkButton

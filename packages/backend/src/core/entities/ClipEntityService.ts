@@ -13,6 +13,7 @@ import type { MiClip } from '@/models/Clip.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
 import { UserEntityService } from './UserEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class ClipEntityService {
@@ -28,6 +29,7 @@ export class ClipEntityService {
 
 		private userEntityService: UserEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -50,6 +52,8 @@ export class ClipEntityService {
 			user: hint?.packedUser ?? this.userEntityService.pack(clip.user ?? clip.userId),
 			name: clip.name,
 			description: clip.description,
+			emojis: this.customEmojiService.packEmojiIds(clip.emojiIds),
+			emojiIds: clip.emojiIds ?? undefined,
 			isPublic: clip.isPublic,
 			favoritedCount: await this.clipFavoritesRepository.countBy({ clipId: clip.id }),
 			isFavorited: meId ? await this.clipFavoritesRepository.exists({ where: { clipId: clip.id, userId: meId } }) : undefined,

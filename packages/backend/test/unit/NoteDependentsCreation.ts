@@ -648,7 +648,7 @@ describe('Note dependents creation', () => {
 				const deleterPid = await backendPid(deleter);
 
 				let settled = false;
-				const creating = noteCreateService.create(replier, { text: 'reply', reply: parent, uri: `${replier.uri}/notes/${secureRndstr(16)}`, apMentions: [], apHashtags: [], apEmojis: [] }, true).finally(() => settled = true);
+				const creating = noteCreateService.create(replier, { text: 'reply', reply: parent, uri: `${replier.uri}/notes/${secureRndstr(16)}`, apMentions: [], apHashtags: [], apEmojis: {} }, true).finally(() => settled = true);
 				await waitUntil(async () => settled || await blockedBy(deleterPid, noteKeyShare));
 				expect(settled).toBe(false);
 				expect(await deleteNotesWithDependents(deleter.manager, [parent.id], { record: true })).toEqual([parent.id]);
@@ -666,7 +666,7 @@ describe('Note dependents creation', () => {
 		});
 
 		function createNoteOf(author: MiUser, data: Parameters<NoteCreateService['create']>[1] = {}): Promise<MiNote> {
-			return noteCreateService.create(author, { text: 'note', uri: author.uri == null ? null : `${author.uri}/notes/${secureRndstr(16)}`, apMentions: [], apHashtags: [], apEmojis: [], ...data }, true);
+			return noteCreateService.create(author, { text: 'note', uri: author.uri == null ? null : `${author.uri}/notes/${secureRndstr(16)}`, apMentions: [], apHashtags: [], apEmojis: {}, ...data }, true);
 		}
 
 		function noSuchUser(error: unknown): void {

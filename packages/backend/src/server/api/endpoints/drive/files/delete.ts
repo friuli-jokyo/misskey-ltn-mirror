@@ -33,6 +33,12 @@ export const meta = {
 			code: 'ACCESS_DENIED',
 			id: '5eb8d909-2540-4970-90b8-dd6f86088121',
 		},
+
+		lockedByExpressionPack: {
+			message: 'This file is locked by an expression pack.',
+			code: 'LOCKED_BY_EXPRESSION_PACK',
+			id: '75eead30-2d39-49f7-9452-7f37998a783d',
+		},
 	},
 } as const;
 
@@ -63,6 +69,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (!await this.roleService.isModerator(me) && (file.userId !== me.id)) {
 				throw new ApiError(meta.errors.accessDenied);
+			}
+
+			if (await this.driveService.isLockedByExpression(file.id)) {
+				throw new ApiError(meta.errors.lockedByExpressionPack);
 			}
 
 			await this.driveService.deleteFile(file, false, me);

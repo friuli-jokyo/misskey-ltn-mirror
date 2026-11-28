@@ -5,12 +5,13 @@
 
 import * as fs from 'node:fs';
 import { Inject, Injectable } from '@nestjs/common';
-import { IsNull } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { EmojisRepository, DriveFilesRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { createTempDir } from '@/misc/create-temp.js';
+import { deleteEmojiExpressions } from '@/misc/expression.js';
 import { ZipFile } from '@/misc/zip.js';
 import { DriveService } from '@/core/DriveService.js';
 import { DownloadService } from '@/core/DownloadService.js';
@@ -62,6 +63,9 @@ export class ImportCustomEmojisProcessorService {
 	private logger: Logger;
 
 	constructor(
+		@Inject(DI.db)
+		private db: DataSource,
+
 		@Inject(DI.driveFilesRepository)
 		private driveFilesRepository: DriveFilesRepository,
 
@@ -194,10 +198,14 @@ export class ImportCustomEmojisProcessorService {
 	private async importEmoji(record: EmojiRecord, emojiPath: string): Promise<void> {
 		const emojiInfo = record.emoji;
 		try {
-			await this.emojisRepository.delete({
-				name: emojiInfo.name,
-				host: IsNull(),
+			const existing = await this.emojisRepository.find({
+				select: { id: true },
+				where: {
+					name: emojiInfo.name,
+					host: IsNull(),
+				},
 			});
+			await deleteEmojiExpressions(this.db, existing.map(x => x.id));
 
 			const driveFile = await this.driveService.addFile({
 				user: null,

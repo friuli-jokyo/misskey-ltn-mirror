@@ -5,28 +5,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <header :class="$style.root">
-	<div v-if="mock" :class="$style.name">
-		<MkUserName :user="note.user"/>
-	</div>
-	<div v-else-if="note.anonymouslySendToUser" v-user-preview="note.user.id" :class="$style.name">
-		<I18n :src="i18n.ts.anonymouslySendToUser" tag="span">
+	<div v-user-preview="mock ? null : note.user.id" :class="[$style.name, { [$style.nameDisabled]: !mock && !note.anonymouslySendToUser && !note.anonymousChannelUsername }]">
+		<I18n v-if="!mock && note.anonymouslySendToUser" :src="i18n.ts.anonymouslySendToUser" tag="span">
 			<template #user>
 				<MkA v-user-preview="note.anonymouslySendToUser.id" :to="userPage(note.anonymouslySendToUser)">
 					<MkUserName :user="note.anonymouslySendToUser"/>
 				</MkA>
 			</template>
 		</I18n>
+		<MkUserName v-else :user="mock ? note.user : userOf(note)"/>
 	</div>
-	<div v-else-if="note.anonymousChannelUsername" v-user-preview="note.user.id" :class="$style.name">
-		<MkUserName :user="userOf(note)"/>
-	</div>
-	<MkA v-else v-user-preview="note.user.id" :class="$style.name" :to="userPage(note.user)">
+	<MkA v-user-preview="note.user.id" :class="[$style.name, { [$style.nameLinkDisabled]: mock || note.anonymouslySendToUser || note.anonymousChannelUsername }]" :to="userPage(userOf(note))">
 		<MkUserName :user="userOf(note)"/>
 	</MkA>
-	<div v-if="note.user.isBot" :class="$style.isBot">{{ note.user.username.includes('.') && note.user.host === null ? 'system' : 'bot' }}</div>
-	<div v-if="!note.anonymouslySendToUser && !note.anonymousChannelUsername" :class="$style.username"><MkAcct :user="note.user"/></div>
-	<div v-if="note.user.badgeRoles" :class="$style.badgeRoles">
-		<img v-for="(role, i) in note.user.badgeRoles" :key="i" v-tooltip="role.name" :class="$style.badgeRole" :src="role.iconUrl!" :alt="role.name"/>
+	<div :class="[$style.isBot, { [$style.isBotDisabled]: !note.user.isBot }]">{{ note.user.isBot ? (note.user.username.includes('.') && note.user.host === null ? 'system' : 'bot') : '' }}</div>
+	<div :class="[$style.username, { [$style.usernameDisabled]: note.anonymouslySendToUser || note.anonymousChannelUsername }]"><MkAcct :user="userOf(note)"/></div>
+	<div :class="[$style.badgeRoles, { [$style.badgeRolesDisabled]: !note.user.badgeRoles }]">
+		<img v-for="(role, i) in note.user.badgeRoles ?? []" :key="i" v-tooltip="role.name" :class="$style.badgeRole" :src="role.iconUrl!" :alt="role.name"/>
 	</div>
 	<div :class="$style.info">
 		<div v-if="mock">
@@ -35,13 +30,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkA v-else :to="notePage(note)">
 			<MkTime :time="note.createdAt" colored/>
 		</MkA>
-		<span v-if="note.visibility !== 'public'" style="margin-left: 0.5em;" :title="i18n.ts._visibility[note.visibility]">
-			<i v-if="note.visibility === 'home'" class="ti ti-home"></i>
-			<i v-else-if="note.visibility === 'followers'" class="ti ti-lock"></i>
-			<i v-else-if="note.visibility === 'specified'" ref="specified" class="ti ti-mail"></i>
+		<span v-tooltip="i18n.ts._visibility[note.visibility]" :class="{ [$style.visibilityDisabled]: note.visibility === 'public' }" style="margin-left: 0.5em;">
+			<i class="ti" :class="{ public: $style.iconPublic, home: $style.iconHome, followers: $style.iconFollowers, specified: $style.iconSpecified }[note.visibility]"></i>
 		</span>
-		<span v-if="note.localOnly" style="margin-left: 0.5em;" :title="i18n.ts._visibility['disableFederation']"><i class="ti ti-rocket-off"></i></span>
-		<span v-if="note.channel" style="margin-left: 0.5em;" :title="note.channel.name"><i class="ti ti-device-tv"></i></span>
+		<span :class="{ [$style.localOnlyDisabled]: !note.localOnly }" style="margin-left: 0.5em;" :title="i18n.ts._visibility['disableFederation']"><i class="ti ti-rocket-off"></i></span>
+		<span v-tooltip="note.channel?.name" :class="{ [$style.channelDisabled]: !note.channel }" style="margin-left: 0.5em;"><i class="ti ti-device-tv"></i></span>
 	</div>
 </header>
 </template>
@@ -60,6 +53,7 @@ defineProps<{
 }>();
 
 function userOf(note: Misskey.entities.Note): Misskey.entities.User {
+	if (note.anonymouslySendToUser) return note.anonymouslySendToUser;
 	return note.anonymousChannelUsername ? { ...note.user, username: note.anonymousChannelUsername, avatarUrl: `${location.origin}/identicon/@${note.anonymousChannelUsername}@${hostname}` } : note.user;
 }
 
@@ -123,5 +117,48 @@ const mock = inject(DI.mock, false);
 	& + .badgeRole {
 		margin-left: 0.2em;
 	}
+}
+
+%ti-world { content: "\eb54"; }
+%ti-home { content: "\eac1"; }
+%ti-lock { content: "\eae2"; }
+%ti-mail { content: "\eae5"; }
+
+.iconPublic::before {
+	@extend %ti-world;
+}
+
+.iconHome::before {
+	@extend %ti-home;
+}
+
+.iconFollowers::before {
+	@extend %ti-lock;
+}
+
+.iconSpecified::before {
+	@extend %ti-mail;
+}
+
+.visibilityDisabled,
+.localOnlyDisabled,
+.channelDisabled,
+.nameDisabled,
+.nameLinkDisabled,
+.usernameDisabled {
+	color: transparent;
+	user-select: none;
+	position: absolute;
+	pointer-events: none;
+}
+
+.isBotDisabled {
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.badgeRolesDisabled {
+	margin: 0;
 }
 </style>

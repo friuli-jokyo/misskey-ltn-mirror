@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<h1 :title="flash.title">{{ flash.title }}</h1>
 		</header>
 		<p v-if="flash.summary" :title="flash.summary">
-			<Mfm class="summaryMfm" :text="flash.summary" :plain="true" :nowrap="true"/>
+			<Mfm class="summaryMfm" :text="flash.summary" :plain="true" :nowrap="true" :emojiUrls="flash.emojis" :emojiIds="flash.emojiIds"/>
 		</p>
 		<footer>
 			<img class="icon" :src="flash.user.avatarUrl"/>

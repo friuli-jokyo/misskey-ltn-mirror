@@ -27,6 +27,7 @@ import * as Misskey from 'misskey-js';
 import { getEmojiName } from '@@/js/emojilist.js';
 import MkTooltip from './MkTooltip.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
+import { toWrittenEmojiKey } from '@/custom-emojis.js';
 
 defineProps<{
 	showing: boolean;
@@ -41,7 +42,7 @@ const emit = defineEmits<{
 }>();
 
 function getReactionName(reaction: string): string {
-	const trimLocal = reaction.replace('@.', '');
+	const trimLocal = toWrittenEmojiKey(reaction.replace('@.', ''));
 	if (trimLocal.startsWith(':')) {
 		return trimLocal;
 	}
@@ -63,9 +64,9 @@ function getReactionName(reaction: string): string {
 
 .reactionIcon {
 	display: block;
-	width: 60px;
-	max-height: 60px;
-	font-size: 60px; // unicodeな絵文字についてはwidthが効かないため
+	height: 60px !important;
+	max-width: 100%;
+	font-size: 60px;
 	object-fit: contain;
 	margin: 0 auto;
 }

@@ -39,6 +39,20 @@ import { MiDriveFileAccessKey } from '@/models/DriveFileAccessKey.js';
 import { MiDriveFileMd5 } from '@/models/DriveFileMd5.js';
 import { MiDriveFolder } from '@/models/DriveFolder.js';
 import { MiEmoji } from '@/models/Emoji.js';
+import { MiExpression } from '@/models/Expression.js';
+import { MiExpressionPack } from '@/models/ExpressionPack.js';
+import { MiExpressionPackVersion } from '@/models/ExpressionPackVersion.js';
+import { MiExpressionPackVersionItem } from '@/models/ExpressionPackVersionItem.js';
+import { MiExpressionPackVersionEmoji } from '@/models/ExpressionPackVersionEmoji.js';
+import { MiExpressionPackSubscription } from '@/models/ExpressionPackSubscription.js';
+import { MiExpressionPackVersionRead } from '@/models/ExpressionPackVersionRead.js';
+import { MiExpressionCode } from '@/models/ExpressionCode.js';
+import { MiContractVersion } from '@/models/ContractVersion.js';
+import { MiExpressionChecklistVersion } from '@/models/ExpressionChecklistVersion.js';
+import { MiExpressionReviewerRecord } from '@/models/ExpressionReview.js';
+import { MiExpressionRequestRegulation } from '@/models/ExpressionRequest.js';
+import { MiExpressionRequestRegulationVersion } from '@/models/ExpressionRequest.js';
+import { MiExpressionDiscussionPost } from '@/models/ExpressionDiscussion.js';
 import { MiFlash } from '@/models/Flash.js';
 import { MiFlashLike } from '@/models/FlashLike.js';
 import { MiFollowing } from '@/models/Following.js';
@@ -132,6 +146,20 @@ export {
 	MiUserDriveUsage,
 	MiDriveFolder,
 	MiEmoji,
+	MiExpression,
+	MiExpressionPack,
+	MiExpressionPackVersion,
+	MiExpressionPackVersionItem,
+	MiExpressionPackVersionEmoji,
+	MiExpressionPackSubscription,
+	MiExpressionPackVersionRead,
+	MiExpressionCode,
+	MiContractVersion,
+	MiExpressionChecklistVersion,
+	MiExpressionReviewerRecord,
+	MiExpressionRequestRegulation,
+	MiExpressionRequestRegulationVersion,
+	MiExpressionDiscussionPost,
 	MiFollowing,
 	MiFollowRequest,
 	MiGalleryLike,
@@ -223,6 +251,20 @@ export type DriveFileMd5sRepository = Repository<MiDriveFileMd5> & MiRepository<
 export type UserDriveUsagesRepository = Repository<MiUserDriveUsage> & MiRepository<MiUserDriveUsage>;
 export type DriveFoldersRepository = Repository<MiDriveFolder> & MiRepository<MiDriveFolder>;
 export type EmojisRepository = Repository<MiEmoji> & MiRepository<MiEmoji>;
+export type ExpressionsRepository = Repository<MiExpression> & MiRepository<MiExpression>;
+export type ExpressionPacksRepository = Repository<MiExpressionPack> & MiRepository<MiExpressionPack>;
+export type ExpressionPackVersionsRepository = Repository<MiExpressionPackVersion> & MiRepository<MiExpressionPackVersion>;
+export type ExpressionPackVersionItemsRepository = Repository<MiExpressionPackVersionItem> & MiRepository<MiExpressionPackVersionItem>;
+export type ExpressionPackVersionEmojisRepository = Repository<MiExpressionPackVersionEmoji> & MiRepository<MiExpressionPackVersionEmoji>;
+export type ExpressionPackSubscriptionsRepository = Repository<MiExpressionPackSubscription> & MiRepository<MiExpressionPackSubscription>;
+export type ExpressionPackVersionReadsRepository = Repository<MiExpressionPackVersionRead> & MiRepository<MiExpressionPackVersionRead>;
+export type ExpressionCodesRepository = Repository<MiExpressionCode> & MiRepository<MiExpressionCode>;
+export type ContractVersionsRepository = Repository<MiContractVersion> & MiRepository<MiContractVersion>;
+export type ExpressionChecklistVersionsRepository = Repository<MiExpressionChecklistVersion> & MiRepository<MiExpressionChecklistVersion>;
+export type ExpressionReviewerRecordsRepository = Repository<MiExpressionReviewerRecord> & MiRepository<MiExpressionReviewerRecord>;
+export type ExpressionRequestRegulationsRepository = Repository<MiExpressionRequestRegulation> & MiRepository<MiExpressionRequestRegulation>;
+export type ExpressionRequestRegulationVersionsRepository = Repository<MiExpressionRequestRegulationVersion> & MiRepository<MiExpressionRequestRegulationVersion>;
+export type ExpressionDiscussionPostsRepository = Repository<MiExpressionDiscussionPost> & MiRepository<MiExpressionDiscussionPost>;
 export type FollowingsRepository = Repository<MiFollowing> & MiRepository<MiFollowing>;
 export type FollowRequestsRepository = Repository<MiFollowRequest> & MiRepository<MiFollowRequest>;
 export type GalleryLikesRepository = Repository<MiGalleryLike> & MiRepository<MiGalleryLike>;

@@ -242,7 +242,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					anonymouslySendToUserId: ps.anonymouslySendToUserId ?? null,
 					apMentions: ps.noExtractMentions ? [] : undefined,
 					apHashtags: ps.noExtractHashtags ? [] : undefined,
-					apEmojis: ps.noExtractEmojis ? [] : undefined,
+					apEmojis: ps.noExtractEmojis ? {} : undefined,
 				});
 
 				return {

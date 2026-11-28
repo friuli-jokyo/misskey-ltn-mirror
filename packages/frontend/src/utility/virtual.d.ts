@@ -12,6 +12,7 @@ type XGeneratedSearchIndexItem = {
 	texts: string[];
 	icon?: string;
 	inlining?: string[];
+	prefKeys?: string[];
 };
 
 declare module 'search-index' {

@@ -61,6 +61,7 @@ describe('WebhookTestService', () => {
 				{
 					provide: CustomEmojiService, useFactory: () => ({
 						populateEmojis: vi.fn(),
+						populateTextEmojis: vi.fn(),
 					}),
 				},
 				{

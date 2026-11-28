@@ -44,6 +44,11 @@ export interface BroadcastTypes {
 	announcementCreated: {
 		announcement: Packed<'Announcement'>;
 	};
+	expressionPackPending: {
+		packId: string;
+		versionId: string;
+		userId: string | null;
+	};
 }
 
 export interface MainEventTypes {
@@ -72,6 +77,7 @@ export interface MainEventTypes {
 	unreadAntenna: MiAntenna;
 	newChatMessage: Packed<'ChatMessage'>;
 	readAllAnnouncements: undefined;
+	readAllExpressionPacks: undefined;
 	myTokenRegenerated: undefined;
 	signin: {
 		id: MiSignin['id'];
@@ -140,6 +146,9 @@ type NoteStreamEventTypes = {
 export interface UserListEventTypes {
 	userAdded: Packed<'UserLite'>;
 	userRemoved: Packed<'UserLite'>;
+	// internal なイベントはクライアントには転送しない
+	internalMembershipUpdated: { userId: MiUser['id']; };
+	internalListDeleted: undefined;
 }
 
 export interface ClipEventTypes {

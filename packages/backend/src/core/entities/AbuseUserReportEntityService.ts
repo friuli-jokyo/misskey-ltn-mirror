@@ -12,6 +12,7 @@ import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { UserEntityService } from './UserEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class AbuseUserReportEntityService {
@@ -21,6 +22,7 @@ export class AbuseUserReportEntityService {
 
 		private userEntityService: UserEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -39,6 +41,8 @@ export class AbuseUserReportEntityService {
 			id: report.id,
 			createdAt: this.idService.parse(report.id).date.toISOString(),
 			comment: report.comment,
+			emojis: this.customEmojiService.packEmojiIds(report.emojiIds),
+			emojiIds: report.emojiIds ?? undefined,
 			resolved: report.resolved,
 			reporterId: report.reporterId,
 			targetUserId: report.targetUserId,

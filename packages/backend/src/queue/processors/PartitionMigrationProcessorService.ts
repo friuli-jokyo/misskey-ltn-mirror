@@ -12,7 +12,7 @@ import type { PartitionMigrationPhaseState } from '@/models/PartitionMigrationSt
 import type Logger from '@/logger.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
-import { PARTITION_COUNT, childTableName, nextPrefix, ordinalToPrefix, prefixOf, prefixesAscending } from '@/misc/partition.js';
+import { PARTITION_COUNT, childTableName, isPartitionPrefix, nextPrefix, ordinalToPrefix, prefixOf, prefixToOrdinal, prefixesAscending } from '@/misc/partition.js';
 import {
 	analyzePartitionedParent,
 	buildSyncFunctionSql,
@@ -31,6 +31,9 @@ import { copyThreadMutings, lockMutingUsers, mutingUserIdsOf, sweepPendingParent
 import { lockNoteRowsInIdOrder, lockNotesInIdOrder } from '@/misc/note-dependents.js';
 import { unique } from '@/misc/prelude/array.js';
 import { UNREFERENCEABLE_NOTE_ID } from '@/const.js';
+import { collectPageContentTexts, emojiIdsFromNamesSql, idReactionKeySql, noteReactionKeysSql, noteReactionRowsSql, textEmojiIdsTargets } from '@/misc/expression-rewrite.js';
+import { extractCustomEmojisFromMfm } from '@/misc/extract-custom-emojis-from-mfm.js';
+import * as mfm from 'mfm-js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 
@@ -392,6 +395,50 @@ export class PartitionMigrationProcessorService {
 			state.batchSize = this.nextBatchSize(state.batchSize ?? batchSizeDefault, Date.now() - begin);
 			await this.saveState(name, state);
 		}
+		return false;
+	}
+
+	@bindThis
+	private async runPartitionedBackfill(
+		name: string,
+		deadline: number,
+		batchSql: string,
+		table: PartitionCopyTable,
+	): Promise<boolean> {
+		const state = await this.loadState(name);
+		if (state.watermark == null) {
+			state.watermark = this.idService.gen(Date.now() + watermarkSkewMarginMs, true);
+			state.batchSize = await this.initialBatchSize(table);
+			await this.saveState(name, state);
+		}
+		if (state.ord == null && state.cursor != null) {
+			const prefix = prefixOf(state.cursor);
+			if (copyStates[table].partitionColumn === 'id' && isPartitionPrefix(prefix)) {
+				state.ord = prefixToOrdinal(prefix);
+			} else {
+				delete state.cursor;
+			}
+		}
+		while (Date.now() < deadline) {
+			const ord = state.ord ?? 0;
+			if (ord >= PARTITION_COUNT) return true;
+			const from = ordinalToPrefix(ord);
+			const begin = Date.now();
+			const maxId = await this.dbLong.transaction(async em => {
+				await em.query('SET LOCAL jit = off');
+				const [row]: { maxId: string | null }[] = await em.query(batchSql, [state.cursor ?? '0', state.watermark, state.batchSize ?? batchSizeDefault, from, nextPrefix(from)]);
+				return row.maxId;
+			});
+			if (maxId == null) {
+				state.ord = ord + 1;
+				delete state.cursor;
+				continue;
+			}
+			state.cursor = maxId;
+			state.batchSize = this.nextBatchSize(state.batchSize ?? batchSizeDefault, Date.now() - begin);
+			await this.saveState(name, state);
+		}
+		await this.saveState(name, state);
 		return false;
 	}
 
@@ -1650,6 +1697,87 @@ export class PartitionMigrationProcessorService {
 	}
 
 	@bindThis
+	private async runExpressionNoteEmojiIds(_job: Bull.Job, deadline: number): Promise<boolean> {
+		return await this.runPartitionedBackfill('expressionNoteEmojiIds', deadline, emojiIdsFromNamesSql('note', 'userHost', 'id'), 'note');
+	}
+
+	@bindThis
+	private async runExpressionNoteReactionKeys(_job: Bull.Job, deadline: number): Promise<boolean> {
+		return await this.runPartitionedBackfill('expressionNoteReactionKeys', deadline, noteReactionKeysSql, 'note');
+	}
+
+	@bindThis
+	private async runExpressionReactionRows(_job: Bull.Job, deadline: number): Promise<boolean> {
+		return await this.runPartitionedBackfill('expressionReactionRows', deadline, noteReactionRowsSql, 'note_reaction');
+	}
+
+	@bindThis
+	private async runExpressionUserEmojiIds(_job: Bull.Job, deadline: number): Promise<boolean> {
+		return await this.runBackfill('expressionUserEmojiIds', deadline, emojiIdsFromNamesSql('user', 'host'), 'user');
+	}
+
+	@bindThis
+	private async runExpressionTextEmojiIds(_job: Bull.Job, deadline: number): Promise<boolean> {
+		const name = 'expressionTextEmojiIds';
+		const state = await this.loadState(name);
+		while (Date.now() < deadline) {
+			const target = textEmojiIdsTargets[state.ord ?? 0] as typeof textEmojiIdsTargets[number] | undefined;
+			if (target == null) return true;
+
+			const columns = [...target.columns, ...(target.arrayColumns ?? []), ...(target.jsonColumns ?? [])].map(c => `"t"."${c}"`).join(', ');
+			const rows: Record<string, unknown>[] = await this.dbLong.query(
+				`SELECT "t"."id", ${columns}${target.remoteHostSql != null ? `, ${target.remoteHostSql} AS "remoteHost"` : ''} FROM "${target.table}" "t" WHERE "t"."emojiIds" IS NULL AND "t"."id" > $1 ORDER BY "t"."id" LIMIT $2`,
+				[state.cursor ?? '0', batchSizeDefault],
+			);
+			if (rows.length === 0) {
+				state.ord = (state.ord ?? 0) + 1;
+				delete state.cursor;
+				await this.saveState(name, state);
+				continue;
+			}
+
+			const codesById = new Map<string, string[]>();
+			for (const row of rows) {
+				if (row.remoteHost != null) {
+					codesById.set(row.id as string, []);
+					continue;
+				}
+				const texts = [
+					...target.columns.map(c => row[c]),
+					...(target.arrayColumns ?? []).flatMap(c => (row[c] as string[] | null) ?? []),
+					...(target.jsonColumns ?? []).flatMap(c => collectPageContentTexts(row[c])),
+				].filter((x): x is string => typeof x === 'string' && x !== '');
+				codesById.set(row.id as string, unique(texts.flatMap(text => extractCustomEmojisFromMfm(mfm.parse(text)))));
+			}
+
+			const names = unique([...codesById.values()].flat());
+			const emojis: { name: string; id: string }[] = names.length > 0
+				? await this.dbLong.query('SELECT DISTINCT ON ("name") "name", "id" FROM "emoji" WHERE "host" IS NULL AND "name" = ANY($1) ORDER BY "name", "id" DESC', [names])
+				: [];
+			const idsByName = new Map(emojis.map(emoji => [emoji.name, emoji.id]));
+
+			for (const [id, codes] of codesById) {
+				const map = Object.fromEntries(codes.filter(code => idsByName.has(code)).map(code => [code, idsByName.get(code)!]));
+				await this.dbLong.query(`UPDATE "${target.table}" SET "emojiIds" = $2 WHERE "id" = $1 AND "emojiIds" IS NULL`, [id, map]);
+			}
+
+			if (target.table === 'chat_message') {
+				await this.dbLong.query(`
+					UPDATE "chat_message" "t" SET "reactions" = (
+						SELECT coalesce(array_agg(split_part("p"."v", '/', 1) || '/' || coalesce(${idReactionKeySql('split_part("p"."v", \'/\', 2)')}, split_part("p"."v", '/', 2)) ORDER BY "p"."ord"), '{}')
+						FROM unnest("t"."reactions") WITH ORDINALITY AS "p"("v", "ord")
+					)
+					WHERE "t"."id" = ANY($1) AND cardinality("t"."reactions") > 0
+				`, [[...codesById.keys()]]);
+			}
+
+			state.cursor = rows[rows.length - 1].id as string;
+			await this.saveState(name, state);
+		}
+		return false;
+	}
+
+	@bindThis
 	public async process(job: Bull.Job): Promise<void> {
 		const lockRunner = this.db.createQueryRunner();
 		await lockRunner.connect();
@@ -1698,6 +1826,11 @@ export class PartitionMigrationProcessorService {
 			{ name: 'noteReactionCutover', run: this.runReactionCutover },
 			{ name: 'reactionForeignKeys', run: this.runReactionForeignKeys },
 			{ name: 'reactionAnalyze', run: this.runReactionAnalyze },
+			{ name: 'expressionUserEmojiIds', run: this.runExpressionUserEmojiIds },
+			{ name: 'expressionTextEmojiIds', run: this.runExpressionTextEmojiIds },
+			{ name: 'expressionNoteEmojiIds', run: this.runExpressionNoteEmojiIds },
+			{ name: 'expressionNoteReactionKeys', run: this.runExpressionNoteReactionKeys },
+			{ name: 'expressionReactionRows', run: this.runExpressionReactionRows },
 		];
 		for (const phase of phases) {
 			if (await this.isFinished(phase.name)) continue;

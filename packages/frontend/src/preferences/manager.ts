@@ -5,8 +5,11 @@
 
 import { customRef, ref, watch, onScopeDispose } from 'vue';
 import { EventEmitter } from 'eventemitter3';
+import { compareVersions } from 'compare-versions';
 import { host, version } from '@@/js/config.js';
 import { PREF_DEF } from './def.js';
+import { PREF_CHANGES } from './changes.js';
+import type { PrefChangeKey, PrefChangeKind } from './changes.js';
 import type { Ref } from 'vue';
 import type { MenuItem } from '@/types/menu.js';
 import { genId } from '@/utility/id.js';
@@ -79,6 +82,7 @@ export type PreferencesProfile = {
 	preferences: {
 		[K in keyof PREF]: PrefRecord<K>[];
 	};
+	pendingChanges?: [key: PrefChangeKey, kind: PrefChangeKind][];
 };
 
 export type PossiblyNonNormalizedPreferencesProfile = Omit<PreferencesProfile, 'preferences'> & {
@@ -196,6 +200,7 @@ export class PreferencesManager extends EventEmitter<PreferencesManagerEvents> {
 	private currentAccount: { id: string } | null;
 	public profile: PreferencesProfile;
 	public cloudReady: Promise<void>;
+	public pendingChanges = ref<[key: PrefChangeKey, kind: PrefChangeKind][]>([]);
 
 	/**
 	 * static / state の略 (static が予約語のため)
@@ -223,6 +228,8 @@ export class PreferencesManager extends EventEmitter<PreferencesManagerEvents> {
 			preferences: normalizePreferences(loadedProfile.preferences, currentAccount),
 		};
 
+		this.collectPendingChanges(loadedProfile.version);
+
 		const states = this.genStates();
 
 		// apply states
@@ -239,6 +246,49 @@ export class PreferencesManager extends EventEmitter<PreferencesManagerEvents> {
 		this.cloudReady = this.fetchCloudValues();
 
 		// TODO: 定期的にクラウドの値をフェッチ
+	}
+
+	private collectPendingChanges(lastVersion: string) {
+		let changes: typeof PREF_CHANGES;
+		try {
+			changes = PREF_CHANGES.filter(c => compareVersions(lastVersion, c.version) < 0 && compareVersions(c.version, version) <= 0);
+		} catch (_) {
+			return;
+		}
+
+		const pending = [...(this.profile.pendingChanges ?? [])];
+		for (const change of changes) {
+			for (const [kind, keys] of [['added', change.added], ['defaultChanged', change.defaultChanged]] as const) {
+				for (const key of keys ?? []) {
+					if (pending.some(([k]) => k === key)) continue;
+					pending.push([key, kind]);
+				}
+			}
+		}
+
+		if (pending.length > 0) this.profile.pendingChanges = pending;
+		this.pendingChanges.value = pending;
+	}
+
+	public prunePendingChanges() {
+		const pending = this.pendingChanges.value.filter(([key, kind]) => kind === 'added' || !deepEqual(this.s[key], getInitialPrefValue(key)));
+		if (pending.length === this.pendingChanges.value.length) return;
+		this.setPendingChanges(pending);
+	}
+
+	public resolvePendingChange(key: PrefChangeKey, applyDefault: boolean) {
+		if (applyDefault) this.commit(key, getInitialPrefValue(key));
+		this.setPendingChanges(this.pendingChanges.value.filter(([k]) => k !== key));
+	}
+
+	private setPendingChanges(pending: [key: PrefChangeKey, kind: PrefChangeKind][]) {
+		if (pending.length > 0) {
+			this.profile.pendingChanges = pending;
+		} else {
+			delete this.profile.pendingChanges;
+		}
+		this.pendingChanges.value = pending;
+		this.save();
 	}
 
 	private rewriteRawState<K extends keyof PREF>(key: K, value: ValueOf<K>) {
@@ -561,6 +611,7 @@ export class PreferencesManager extends EventEmitter<PreferencesManagerEvents> {
 			...newProfile,
 			preferences: normalizePreferences(newProfile.preferences, this.currentAccount),
 		};
+		this.collectPendingChanges(newProfile.version);
 		const states = this.genStates();
 		for (const _key in states) {
 			const key = _key as keyof PREF;

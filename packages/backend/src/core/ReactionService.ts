@@ -10,6 +10,7 @@ import type { EmojisRepository, NoteReactionsRepository, UsersRepository, NotesR
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import type { MiRemoteUser, MiUser } from '@/models/User.js';
 import type { MiNote } from '@/models/Note.js';
+import type { MiEmoji } from '@/models/Emoji.js';
 import { IdService } from '@/core/IdService.js';
 import type { MiNoteReaction } from '@/models/NoteReaction.js';
 import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js';
@@ -107,7 +108,7 @@ export class ReactionService {
 	}
 
 	@bindThis
-	public async create(user: { id: MiUser['id']; host: MiUser['host']; isBot: MiUser['isBot'] }, note: MiNote, _reaction?: string | null) {
+	public async create(user: { id: MiUser['id']; host: MiUser['host']; isBot: MiUser['isBot'] }, note: MiNote, _reaction?: string | null, remoteEmojiIds?: Record<string, MiEmoji['id']>) {
 		// Check blocking
 		if (note.userId !== user.id && !note.anonymouslySendToUserId && !note.anonymousChannelUsername) {
 			const blocked = await this.userBlockingService.checkBlocked(note.userId, user.id);
@@ -127,6 +128,7 @@ export class ReactionService {
 		}
 
 		let reaction = _reaction ?? FALLBACK;
+		let customEmoji: MiEmoji | null = null;
 
 		if (note.reactionAcceptance === 'likeOnly' || ((note.reactionAcceptance === 'likeOnlyForRemote' || note.reactionAcceptance === 'nonSensitiveOnlyForLocalLikeOnlyForRemote') && (user.host != null))) {
 			reaction = '\u2764';
@@ -137,17 +139,15 @@ export class ReactionService {
 
 				const name = custom[1];
 				const emoji = reacterHost == null
-					? (await this.customEmojiService.localEmojisCache.fetch()).get(name)
-					: await this.emojisRepository.findOneBy({
-						host: reacterHost,
-						name,
-					});
+					? await this.resolveLocalReactionEmoji(user.id, note, name)
+					: await this.resolveRemoteReactionEmoji(reacterHost, name, remoteEmojiIds);
 
 				if (emoji) {
 					const canUseLocalOnlyEmoji = note.userHost === reacterHost && (note.renoteUserHost == null || note.renoteUserHost === reacterHost);
 
 					if ((!emoji.localOnly || canUseLocalOnlyEmoji) && (emoji.roleIdsThatCanBeUsedThisEmojiAsReaction.length === 0 || (await this.roleService.getUserRoles(user.id)).some(r => emoji.roleIdsThatCanBeUsedThisEmojiAsReaction.includes(r.id)))) {
-						reaction = reacterHost ? `:${name}@${reacterHost}:` : `:${name}:`;
+						reaction = reacterHost ? `:_${emoji.id}@${reacterHost}:` : `:_${emoji.id}:`;
+						customEmoji = emoji;
 
 						// センシティブ
 						if ((note.reactionAcceptance === 'nonSensitiveOnly' || note.reactionAcceptance === 'nonSensitiveOnlyForLocalLikeOnlyForRemote') && emoji.isSensitive) {
@@ -240,21 +240,12 @@ export class ReactionService {
 
 		// カスタム絵文字リアクションだったら絵文字情報も送る
 		const decodedReaction = this.decodeReaction(reaction);
-
-		const customEmoji = decodedReaction.name == null ? null : decodedReaction.host == null
-			? (await this.customEmojiService.localEmojisCache.fetch()).get(decodedReaction.name)
-			: await this.emojisRepository.findOne(
-				{
-					where: {
-						name: decodedReaction.name,
-						host: decodedReaction.host,
-					},
-				});
+		if (decodedReaction.name == null) customEmoji = null;
 
 		this.globalEventService.publishNoteStream(note, 'reacted', {
 			reaction: decodedReaction.reaction,
 			emoji: customEmoji != null ? {
-				name: customEmoji.host ? `${customEmoji.name}@${customEmoji.host}` : `${customEmoji.name}@.`,
+				name: decodedReaction.reaction.replaceAll(':', ''),
 				// || emoji.originalUrl してるのは後方互換性のため（publicUrlはstringなので??はだめ）
 				url: customEmoji.publicUrl || customEmoji.originalUrl,
 			} : null,
@@ -290,6 +281,49 @@ export class ReactionService {
 			trackPromise(dm.execute());
 		}
 		//#endregion
+	}
+
+	@bindThis
+	private async resolveLocalReactionEmoji(userId: MiUser['id'], note: MiNote, name: string): Promise<MiEmoji | null> {
+		const idFromName = name.startsWith('_') ? name.slice(1) : null;
+
+		const usable = await this.customEmojiService.getUsableEmojiCodes(userId);
+		let id = usable.get(name) ?? (idFromName != null && Array.from(usable.values()).includes(idFromName) ? idFromName : null);
+
+		if (id == null) {
+			const localEmojis = await this.customEmojiService.localEmojisCache.fetch();
+			const candidate = idFromName ?? localEmojis.get(name)?.id ?? null;
+			if (candidate != null && this.hasLocalSlot(note, candidate, localEmojis) && await this.customEmojiService.isInCurrentVersion(candidate)) {
+				id = candidate;
+			}
+		}
+
+		if (id == null) return null;
+		return (await this.customEmojiService.getEmojisByIds([id])).get(id) ?? null;
+	}
+
+	@bindThis
+	private hasLocalSlot(note: MiNote, emojiId: MiEmoji['id'], localEmojis: Map<string, MiEmoji>): boolean {
+		return Object.entries(note.reactions).some(([key, count]) => {
+			if (count <= 0) return false;
+			const decoded = this.decodeReaction(key);
+			if (decoded.name == null || (decoded.host != null && decoded.host !== '.')) return false;
+			return decoded.name === `_${emojiId}` || localEmojis.get(decoded.name)?.id === emojiId;
+		});
+	}
+
+	@bindThis
+	private async resolveRemoteReactionEmoji(host: string, name: string, remoteEmojiIds?: Record<string, MiEmoji['id']>): Promise<MiEmoji | null> {
+		const id = remoteEmojiIds?.[name];
+		if (id != null) {
+			const emoji = (await this.customEmojiService.getEmojisByIds([id])).get(id);
+			if (emoji != null && emoji.host === host) return emoji;
+		}
+
+		return await this.emojisRepository.findOne({
+			where: { host, name },
+			order: { id: 'DESC' },
+		});
 	}
 
 	@bindThis
@@ -401,6 +435,36 @@ export class ReactionService {
 
 				return acc;
 			}, {});
+	}
+
+	@bindThis
+	public async toIdReaction(reaction: string): Promise<string> {
+		const decoded = this.decodeReaction(this.convertLegacyReaction(reaction));
+		if (decoded.name == null || decoded.name.startsWith('_')) return decoded.reaction;
+		const host = decoded.host == null || decoded.host === '.' ? null : decoded.host;
+		const emoji = await this.customEmojiService.getEmojiByNameCached(decoded.name, host);
+		if (emoji == null) return decoded.reaction;
+		return `:_${emoji.id}@${host ?? '.'}:`;
+	}
+
+	@bindThis
+	public async legacyKeysOf(reaction: string): Promise<string[]> {
+		const decoded = this.decodeReaction(reaction);
+		if (decoded.name == null || !decoded.name.startsWith('_')) return [];
+		const emoji = await this.emojisRepository.findOneBy({ id: decoded.name.slice(1) });
+		if (emoji == null) return [];
+		const host = decoded.host === '.' ? null : decoded.host;
+		return [host == null ? `:${emoji.name}:` : `:${emoji.name}@${host}:`];
+	}
+
+	@bindThis
+	public async toIdReactions(reactions: MiNote['reactions']): Promise<MiNote['reactions']> {
+		const res: MiNote['reactions'] = {};
+		for (const [key, count] of Object.entries(this.convertLegacyReactions(reactions))) {
+			const idKey = await this.toIdReaction(key);
+			res[idKey] = ((res[idKey] as number | undefined) ?? 0) + count;
+		}
+		return res;
 	}
 
 	@bindThis

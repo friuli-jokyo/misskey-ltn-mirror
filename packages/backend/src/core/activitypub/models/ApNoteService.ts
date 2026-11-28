@@ -4,7 +4,7 @@
  */
 
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import type { PollsRepository, EmojisRepository, MiMeta } from '@/models/_.js';
@@ -12,10 +12,14 @@ import type { Config } from '@/config.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import type { MiNote } from '@/models/Note.js';
 import { acquireApObjectLock } from '@/misc/distributed-lock.js';
+import { insertEmojiExpression } from '@/misc/expression.js';
+import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js';
 import { toArray, toSingle, unique } from '@/misc/prelude/array.js';
+import { isEmojiCode, rewriteEmojiCodes } from '@/misc/rewrite-emoji-codes.js';
 import type { MiEmoji } from '@/models/Emoji.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import { NoteCreateService } from '@/core/NoteCreateService.js';
+import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import type Logger from '@/logger.js';
 import { IdService } from '@/core/IdService.js';
 import { PollService } from '@/core/PollService.js';
@@ -76,6 +80,9 @@ export class ApNoteService {
 		@Inject(DI.meta)
 		private meta: MiMeta,
 
+		@Inject(DI.db)
+		private db: DataSource,
+
 		@Inject(DI.redis)
 		private redisClient: Redis.Redis,
 
@@ -100,6 +107,7 @@ export class ApNoteService {
 		private apQuestionService: ApQuestionService,
 		private pollService: PollService,
 		private noteCreateService: NoteCreateService,
+		private noteEntityService: NoteEntityService,
 		private apDbResolverService: ApDbResolverService,
 		private apLoggerService: ApLoggerService,
 	) {
@@ -217,7 +225,7 @@ export class ApNoteService {
 		} else if (typeof note._misskey_content !== 'undefined') {
 			text = note._misskey_content;
 		} else if (typeof note.content === 'string') {
-			text = this.apMfmService.htmlToMfm(note.content, note.tag);
+			text = this.apMfmService.htmlToMfm(note.content, { tag: note.tag, hasQuote: !!(note._misskey_quote ?? note.quoteUrl) });
 		}
 
 		const poll = await this.apQuestionService.extractPollFromQuestion(note, resolver).catch(() => undefined);
@@ -263,7 +271,7 @@ export class ApNoteService {
 		}
 
 		// リプライ
-		const replyReference = note.inReplyTo ? await this.resolveParent(note.inReplyTo, resolver, note.id) : null;
+		const replyReference = note.inReplyTo ? await this.resolveParent(note.inReplyTo, resolver, note.id).then(x => this.rejectUnreachableLocalParent(x, actor)) : null;
 		const reply = replyReference?.type === 'note' ? replyReference.note : null;
 
 		// 引用
@@ -293,12 +301,10 @@ export class ApNoteService {
 			}
 		}
 
-		const emojis = await this.extractEmojis(note.tag ?? [], actor.host).catch(e => {
+		const { emojiIds: apEmojis, renames } = await this.extractEmojiCodes(note.tag ?? [], actor.host).catch(e => {
 			this.logger.info(`extractEmojis: ${e}`);
-			return [];
+			return { emojiIds: {}, renames: new Map<string, string>() };
 		});
-
-		const apEmojis = emojis.map(emoji => emoji.name);
 
 		const createdAt = note.published ? new Date(note.published) : null;
 
@@ -309,8 +315,8 @@ export class ApNoteService {
 				reply,
 				renote: quoteReference?.type === 'note' ? quoteReference.note : null,
 				name: note.name,
-				cw,
-				text,
+				cw: rewriteEmojiCodes(cw, renames),
+				text: rewriteEmojiCodes(text, renames),
 				localOnly: false,
 				visibility,
 				visibleUsers,
@@ -441,11 +447,18 @@ export class ApNoteService {
 	}
 
 	@bindThis
+	private async rejectUnreachableLocalParent(reference: NoteParentReference, visibleTo: MiRemoteUser | null): Promise<NoteParentReference> {
+		if (reference.type !== 'note' || reference.note.userHost !== null) return reference;
+		if (!reference.note.localOnly && (visibleTo == null || await this.noteEntityService.isVisibleForMe(reference.note, visibleTo.id))) return reference;
+		return this.unlinkedParent(reference.note.uri ?? reference.note.id, { type: 'rejected', reason: 'invalid actor for this activity' });
+	}
+
+	@bindThis
 	private async resolveQuote(values: (string | IObject)[], replyValue: unknown, replyReference: NoteParentReference | null, resolver: Resolver, childUri: string): Promise<NoteParentReference> {
 		const replyUri = typeof replyValue === 'string' ? replyValue : (replyValue as IObject | null | undefined)?.id;
 		const results = await Promise.allSettled(values.map(value => {
 			const uri = typeof value === 'string' ? value : value.id;
-			return replyReference != null && uri != null && uri === replyUri ? replyReference : this.resolveParent(value, resolver, childUri);
+			return replyReference != null && uri != null && uri === replyUri ? replyReference : this.resolveParent(value, resolver, childUri).then(x => this.rejectUnreachableLocalParent(x, null));
 		}));
 		const references = results.filter(result => result.status === 'fulfilled').map(result => result.value);
 		for (const types of [['note'], ['former'], ['gone', 'rejected']]) {
@@ -494,44 +507,69 @@ export class ApNoteService {
 	}
 
 	@bindThis
+	public async extractEmojiCodes(tags: IObject | IObject[], host: string): Promise<{ emojiIds: Record<string, MiEmoji['id']>; renames: Map<string, string> }> {
+		const emojis = await this.extractEmojis(tags, host);
+		const codesByName = new Map(toArray(tags).filter(isEmoji).map(tag => [tag.name.replaceAll(':', ''), tag._misskey_code]));
+		const names = new Set(emojis.map(emoji => emoji.name));
+		const emojiIds: Record<string, MiEmoji['id']> = {};
+		const renames = new Map<string, string>();
+		for (const emoji of emojis) {
+			const code = codesByName.get(emoji.name);
+			if (code != null && code !== emoji.name && isEmojiCode(code) && !code.startsWith('_') && !names.has(code) && emojiIds[code] == null) {
+				renames.set(emoji.name, code);
+				emojiIds[code] = emoji.id;
+			} else {
+				emojiIds[emoji.name] = emoji.id;
+			}
+		}
+		return { emojiIds, renames };
+	}
+
+	@bindThis
 	public async extractEmojis(tags: IObject | IObject[], host: string): Promise<MiEmoji[]> {
 		// eslint-disable-next-line no-param-reassign
 		host = this.utilityService.toPuny(host);
 
-		const eomjiTags = toArray(tags).filter(isEmoji);
+		const eomjiTags = toArray(tags).filter(isEmoji).filter(tag => {
+			const url = toSingle(tag.icon)?.url;
+			return typeof url === 'string' && checkHttps(url);
+		});
 
-		const existingEmojis = await this.emojisRepository.findBy({
-			host,
-			name: In(eomjiTags.map(tag => tag.name.replaceAll(':', ''))),
+		const names = eomjiTags.map(tag => tag.name.replaceAll(':', ''));
+		const uris = eomjiTags.map(tag => tag.id).filter(x => x != null);
+
+		const existingEmojis = await this.emojisRepository.find({
+			where: [
+				{ host, name: In(names) },
+				...(uris.length > 0 ? [{ host, uri: In(uris) }] : []),
+			],
+			order: { id: 'DESC' },
 		});
 
 		return await Promise.all(eomjiTags.map(async tag => {
 			const name = tag.name.replaceAll(':', '');
 			tag.icon = toSingle(tag.icon);
+			const url = tag.icon.url;
+			// _misskey_license が存在しなければ `null`
+			const license = tag._misskey_license?.freeText ?? null;
 
-			const exists = existingEmojis.find(x => x.name === name);
+			const exists = (tag.id != null ? existingEmojis.find(x => x.uri === tag.id && x.originalUrl === url) : undefined)
+				?? existingEmojis.find(x => x.name === name && x.uri == null && x.originalUrl === url);
 
 			if (exists) {
 				if ((exists.updatedAt == null)
 					|| (tag.id != null && exists.uri == null)
+					|| (exists.name !== name)
 					|| (new Date(tag.updated) > exists.updatedAt)
-					|| (tag.icon.url !== exists.originalUrl)
 				) {
-					await this.emojisRepository.update({
-						host,
+					await this.emojisRepository.update(exists.id, {
 						name,
-					}, {
 						uri: tag.id,
-						originalUrl: tag.icon.url,
-						publicUrl: tag.icon.url,
 						updatedAt: new Date(),
-						// _misskey_license が存在しなければ `null`
-						license: (tag._misskey_license?.freeText ?? null)
+						license,
 					});
 
-					const emoji = await this.emojisRepository.findOneBy({ host, name });
-					if (emoji == null) throw new Error('emoji update failed');
-					return emoji;
+					return await this.emojisRepository.findOneByOrFail({ id: exists.id });
 				}
 
 				return exists;
@@ -539,18 +577,24 @@ export class ApNoteService {
 
 			this.logger.info(`register emoji host=${host}, name=${name}`);
 
-			return await this.emojisRepository.insertOne({
-				id: this.idService.gen(),
-				host,
-				name,
-				uri: tag.id,
-				originalUrl: tag.icon.url,
-				publicUrl: tag.icon.url,
-				updatedAt: new Date(),
-				aliases: [],
-				// _misskey_license が存在しなければ `null`
-				license: (tag._misskey_license?.freeText ?? null)
-			});
+			try {
+				return await insertEmojiExpression(this.db, {
+					id: this.idService.gen(),
+					host,
+					name,
+					uri: tag.id,
+					originalUrl: url,
+					publicUrl: url,
+					updatedAt: new Date(),
+					aliases: [],
+					license,
+				});
+			} catch (e) {
+				if (tag.id != null && isDuplicateKeyValueError(e)) {
+					return await this.emojisRepository.findOneByOrFail({ host, uri: tag.id, originalUrl: url });
+				}
+				throw e;
+			}
 		}));
 	}
 }

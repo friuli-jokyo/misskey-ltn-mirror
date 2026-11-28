@@ -90,8 +90,8 @@ function menu(ev: PointerEvent) {
 }
 
 .img {
-	width: 42px;
 	height: 42px;
+	min-width: 0;
 	object-fit: contain;
 }
 

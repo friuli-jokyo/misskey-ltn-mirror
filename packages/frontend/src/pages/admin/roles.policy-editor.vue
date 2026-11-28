@@ -416,6 +416,83 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 		</XFolder>
 
+		<XFolder v-if="matchQuery([i18n.ts._role._options.canCreateExpressionPack, 'canCreateExpressionPack'])" v-model:policyMeta="policyMetaModel.canCreateExpressionPack" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.canCreateExpressionPack }}</template>
+			<template #valueText>{{ valuesModel.canCreateExpressionPack ? i18n.ts.yes : i18n.ts.no }}</template>
+			<template #default="{ disabled }">
+				<MkSwitch v-model="valuesModel.canCreateExpressionPack" :disabled="disabled">
+					<template #label>{{ i18n.ts.enable }}</template>
+				</MkSwitch>
+			</template>
+		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._role._options.expressionPackDraftLimit, 'expressionPackDraftLimit'])" v-model:policyMeta="policyMetaModel.expressionPackDraftLimit" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.expressionPackDraftLimit }}</template>
+			<template #valueText>{{ valuesModel.expressionPackDraftLimit }}</template>
+			<template #default="{ disabled }">
+				<MkInput v-model="valuesModel.expressionPackDraftLimit" type="number" :disabled="disabled" :min="0">
+				</MkInput>
+			</template>
+		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._role._options.emojiEachExpressionPackVersionsLimit, 'emojiEachExpressionPackVersionsLimit'])" v-model:policyMeta="policyMetaModel.emojiEachExpressionPackVersionsLimit" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.emojiEachExpressionPackVersionsLimit }}</template>
+			<template #valueText>{{ valuesModel.emojiEachExpressionPackVersionsLimit }}</template>
+			<template #default="{ disabled }">
+				<MkInput v-model="valuesModel.emojiEachExpressionPackVersionsLimit" type="number" :disabled="disabled" :min="0">
+				</MkInput>
+			</template>
+		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._role._options.canReviewExpressionPack, 'canReviewExpressionPack'])" v-model:policyMeta="policyMetaModel.canReviewExpressionPack" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.canReviewExpressionPack }}</template>
+			<template #valueText>{{ valuesModel.canReviewExpressionPack ? i18n.ts.yes : i18n.ts.no }}</template>
+			<template #default="{ disabled }">
+				<MkSwitch v-model="valuesModel.canReviewExpressionPack" :disabled="disabled">
+					<template #label>{{ i18n.ts.enable }}</template>
+				</MkSwitch>
+			</template>
+		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._role._options.canNominateExpressionPack, 'canNominateExpressionPack'])" v-model:policyMeta="policyMetaModel.canNominateExpressionPack" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.canNominateExpressionPack }}</template>
+			<template #valueText>{{ valuesModel.canNominateExpressionPack ? i18n.ts.yes : i18n.ts.no }}</template>
+			<template #default="{ disabled }">
+				<MkSwitch v-model="valuesModel.canNominateExpressionPack" :disabled="disabled">
+					<template #label>{{ i18n.ts.enable }}</template>
+				</MkSwitch>
+			</template>
+		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._role._options.canRequestExpressionPack, 'canRequestExpressionPack'])" v-model:policyMeta="policyMetaModel.canRequestExpressionPack" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.canRequestExpressionPack }}</template>
+			<template #valueText>{{ valuesModel.canRequestExpressionPack ? i18n.ts.yes : i18n.ts.no }}</template>
+			<template #default="{ disabled }">
+				<MkSwitch v-model="valuesModel.canRequestExpressionPack" :disabled="disabled">
+					<template #label>{{ i18n.ts.enable }}</template>
+				</MkSwitch>
+			</template>
+		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._role._options.expressionPackRequestLimit, 'expressionPackRequestLimit'])" v-model:policyMeta="policyMetaModel.expressionPackRequestLimit" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.expressionPackRequestLimit }}</template>
+			<template #valueText>{{ valuesModel.expressionPackRequestLimit }}</template>
+			<template #default="{ disabled }">
+				<MkInput v-model="valuesModel.expressionPackRequestLimit" type="number" :disabled="disabled" :min="0">
+				</MkInput>
+			</template>
+		</XFolder>
+
+		<XFolder v-if="matchQuery([i18n.ts._role._options.canCreateExpressionPackRequestRegulation, 'canCreateExpressionPackRequestRegulation'])" v-model:policyMeta="policyMetaModel.canCreateExpressionPackRequestRegulation" :isBaseRole="isBaseRole" :readonly="readonly">
+			<template #label>{{ i18n.ts._role._options.canCreateExpressionPackRequestRegulation }}</template>
+			<template #valueText>{{ valuesModel.canCreateExpressionPackRequestRegulation ? i18n.ts.yes : i18n.ts.no }}</template>
+			<template #default="{ disabled }">
+				<MkSwitch v-model="valuesModel.canCreateExpressionPackRequestRegulation" :disabled="disabled">
+					<template #label>{{ i18n.ts.enable }}</template>
+				</MkSwitch>
+			</template>
+		</XFolder>
+
 		<XFolder v-if="matchQuery([i18n.ts._role._options.selfAssignability, 'selfAssignability'])" v-model:policyMeta="policyMetaModel.selfAssignability" :isBaseRole="isBaseRole" :readonly="readonly">
 			<template #label>{{ i18n.ts._role._options.selfAssignability }}</template>
 			<template #valueText>{{ JSON.stringify(valuesModel.selfAssignability) }}</template>

@@ -9,9 +9,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 <div v-else-if="!muted" :class="[$style.root, { [$style.children]: depth > 1 }]">
 	<div :class="$style.main">
-		<div v-if="note.channel" :class="$style.colorBar" :style="{ background: note.channel.color }"></div>
-		<div v-if="note.visibility === 'followers'" :class="$style.followersBar"></div>
-		<div v-if="note.visibility === 'specified'" :class="$style.specifiedBar"></div>
+		<div :class="$style.colorBar" :style="{ background: note.channel?.color }"></div>
+		<div :class="[$style.visibilityBar, { [$style.followersBar]: note.visibility === 'followers', [$style.specifiedBar]: note.visibility === 'specified', [$style.visibilityBarDisabled]: note.visibility === 'public' || note.visibility === 'home' }]"></div>
 		<MkAvatar :class="$style.avatar" :user="userOf(note)" :link="!note.anonymouslySendToUser && !note.anonymousChannelUsername" small/>
 		<div :class="$style.body">
 			<MkNoteHeader :class="$style.header" :note="note" :mini="true"/>
@@ -36,11 +35,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div v-else :class="$style.muted" @click="muted = false">
 	<I18n :src="i18n.ts.userSaysSomething" tag="small">
 		<template #name>
-			<MkA v-if="note.anonymouslySendToUser" v-user-preview="note.anonymouslySendToUser.id" :to="userPage(note.anonymouslySendToUser)">
-				<MkUserName :user="note.anonymouslySendToUser"/>
-			</MkA>
-			<MkA v-else v-user-preview="note.userId" :to="userPage(note.user)">
-				<MkUserName :user="note.user"/>
+			<MkA v-user-preview="note.anonymouslySendToUser?.id ?? note.userId" :to="userPage(note.anonymouslySendToUser ?? note.user)">
+				<MkUserName :user="note.anonymouslySendToUser ?? note.user"/>
 			</MkA>
 		</template>
 	</I18n>
@@ -122,22 +118,20 @@ if (props.detail && props.note) {
 	pointer-events: none;
 }
 
-.followersBar {
-	position: absolute;
-	top: -8px;
-	right: -24px;
-	bottom: 0;
-	pointer-events: none;
-	border-right: 5px dotted;
-}
-
-.specifiedBar {
+.visibilityBar {
 	position: absolute;
 	top: -8px;
 	right: -24px;
 	bottom: 0;
 	pointer-events: none;
 	border-right: 5px solid;
+}
+
+.followersBar {
+	border-right-style: dotted;
+}
+
+.specifiedBar {
 	border-radius: 2.5px;
 }
 
@@ -193,8 +187,7 @@ if (props.detail && props.note) {
 			left: -8px;
 		}
 
-		.followersBar,
-		.specifiedBar {
+		.visibilityBar {
 			right: -8px;
 		}
 	}
@@ -216,5 +209,10 @@ if (props.detail && props.note) {
 	background-size: auto auto;
 	background-image: repeating-linear-gradient(135deg, transparent, transparent 10px, var(--color) 4px, var(--color) 14px);
 	border-radius: 8px;
+}
+
+.visibilityBarDisabled {
+	border-right-color: transparent;
+	user-select: none;
 }
 </style>

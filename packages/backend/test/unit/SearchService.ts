@@ -517,6 +517,26 @@ describe('SearchService', () => {
 
 					expect(result.map(note => note.id)).toEqual([note3.id, note2.id]);
 				});
+
+				test('paginates to the next page with untilId of the last note', async () => {
+					const ctx = getCtx();
+					const me = await createUser(ctx, { username: 'me', usernameLower: 'me', host: null });
+					const author = await createUser(ctx, { username: 'author', usernameLower: 'author', host: null });
+
+					const t1 = Date.now() - 3000;
+					const t2 = Date.now() - 2000;
+					const t3 = Date.now() - 1000;
+
+					const note1 = await createNote(ctx, author, { text: 'hello' }, t1);
+					const note2 = await createNote(ctx, author, { text: 'hello' }, t2);
+					const note3 = await createNote(ctx, author, { text: 'hello' }, t3);
+
+					const first = await ctx.service.searchNote('hello', me, {}, { limit: 2 });
+					const second = await ctx.service.searchNote('hello', me, {}, { limit: 2, untilId: first.at(-1)?.id });
+
+					expect(first.map(note => note.id)).toEqual([note3.id, note2.id]);
+					expect(second.map(note => note.id)).toEqual([note1.id]);
+				});
 			});
 		});
 	}
@@ -537,6 +557,27 @@ describe('SearchService', () => {
 		});
 
 		defineSearchNoteTests(() => ctx, { supportsFollowersVisibility: true, sinceIdOrder: 'asc' });
+
+		test('returns the notes of the next partition that has hits', async () => {
+			const day = 24 * 60 * 60 * 1000;
+			const me = await createUser(ctx, { username: 'me', usernameLower: 'me', host: null });
+			const author = await createUser(ctx, { username: 'author', usernameLower: 'author', host: null, noteIdFloor: ctx.idService.gen(Date.now() - 90 * day) });
+
+			const note1 = await createNote(ctx, author, { text: 'hello' }, Date.now() - 60 * day);
+			const note2 = await createNote(ctx, author, { text: 'hello' }, Date.now() - 30 * day);
+			const note3 = await createNote(ctx, author, { text: 'hello' });
+
+			const older = async (untilId?: string) => (await ctx.service.searchNote('hello', me, {}, { limit: 10, untilId })).map(note => note.id);
+			const newer = async (sinceId: string) => (await ctx.service.searchNote('hello', me, {}, { limit: 10, sinceId })).map(note => note.id);
+
+			expect(await older()).toEqual([note3.id]);
+			expect(await older(note3.id)).toEqual([note2.id]);
+			expect(await older(note2.id)).toEqual([note1.id]);
+			expect(await older(note1.id)).toEqual([]);
+			expect(await newer(note1.id)).toEqual([note2.id]);
+			expect(await newer(note2.id)).toEqual([note3.id]);
+			expect(await newer(note3.id)).toEqual([]);
+		});
 	});
 
 	describe('meilisearch', () => {

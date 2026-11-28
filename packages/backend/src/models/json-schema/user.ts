@@ -164,6 +164,14 @@ export const packedUserLiteSchema = {
 				type: 'string',
 			},
 		},
+		emojiIds: {
+			type: 'object',
+			nullable: false, optional: true,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		onlineStatus: {
 			type: 'string',
 			nullable: false, optional: false,
@@ -546,6 +554,10 @@ export const packedMeDetailedOnlySchema = {
 			nullable: false, optional: false,
 		},
 		hasUnreadAnnouncement: {
+			type: 'boolean',
+			nullable: false, optional: false,
+		},
+		hasUnreadExpressionPack: {
 			type: 'boolean',
 			nullable: false, optional: false,
 		},

@@ -9,6 +9,7 @@ import type { AnnouncementsRepository, AnnouncementReadsRepository, MiAnnounceme
 import type { Packed } from '@/misc/json-schema.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class AnnouncementEntityService {
@@ -20,6 +21,7 @@ export class AnnouncementEntityService {
 		private announcementReadsRepository: AnnouncementReadsRepository,
 
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -49,6 +51,8 @@ export class AnnouncementEntityService {
 			updatedAt: announcement.updatedAt?.toISOString() ?? null,
 			title: announcement.title,
 			text: announcement.text,
+			emojis: await this.customEmojiService.packEmojiIds(announcement.emojiIds),
+			emojiIds: announcement.emojiIds ?? undefined,
 			imageUrl: announcement.imageUrl,
 			icon: announcement.icon,
 			display: announcement.display,

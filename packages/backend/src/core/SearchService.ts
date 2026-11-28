@@ -4,8 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import * as Redis from 'ioredis';
-import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { type Config, FulltextSearchProvider } from '@/config.js';
 import { bindThis } from '@/decorators.js';
@@ -14,13 +13,12 @@ import type { FollowingsRepository, MiMeta, NotesRepository } from '@/models/_.j
 import { MiUser } from '@/models/_.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 import { isUserRelated } from '@/misc/is-user-related.js';
-import { groupByPrefix, nextPrefix, prefixesDescending, prefixOf } from '@/misc/partition.js';
+import { groupByPrefix } from '@/misc/partition.js';
 import { CacheService } from '@/core/CacheService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { IdService } from '@/core/IdService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import type { Index, Meilisearch } from 'meilisearch';
-import postgresqlParser from '../../node_modules/node-sql-parser/build/postgresql.js';
 
 type K = string;
 type V = string | number | boolean;
@@ -60,24 +58,6 @@ export type SearchPagination = {
 	limit: number;
 };
 
-function stringifySearch(q: string, opts: SearchOpts): string {
-	return Buffer.from(JSON.stringify([
-		q,
-		opts.userId,
-		opts.channelId,
-		opts.host,
-		opts.onlyFollows,
-		opts.onlyMentioned,
-		opts.onlySpecified,
-		opts.minRenoteCount,
-		opts.maxRenoteCount,
-		opts.minRepliesCount,
-		opts.maxRepliesCount,
-		opts.minReactionsCount,
-		opts.maxReactionsCount,
-	])).toString('base64url');
-}
-
 function compileValue(value: V): string {
 	if (typeof value === 'string') {
 		return `'${value.replaceAll('\\', '\\\\').replaceAll('\'', '\\\'')}'`;
@@ -106,8 +86,6 @@ function compileQuery(q: Q): string {
 	}
 }
 
-const parser = new postgresqlParser.Parser();
-
 @Injectable()
 export class SearchService {
 	private readonly meilisearchIndexScope: 'local' | 'global' | string[] = 'local';
@@ -121,9 +99,6 @@ export class SearchService {
 
 		@Inject(DI.db)
 		private db: DataSource,
-
-		@Inject(DI.redis)
-		private redisClient: Redis.Redis,
 
 		@Inject(DI.meilisearch)
 		private meilisearch: Meilisearch | null,
@@ -233,52 +208,22 @@ export class SearchService {
 			return [];
 		}
 
-		const cacheKey = `search:${me?.id ?? '_'}:${stringifySearch(q, opts)}`;
-		const cachedIds = await this.redisClient.lrange(cacheKey, 0, -1);
-		if (cachedIds.length > 0) {
-			const filteredIds = cachedIds.filter((id) =>
-				(pagination.sinceId == null || id > pagination.sinceId)
-				&& (pagination.untilId == null || id < pagination.untilId),
-			);
-
-			if (filteredIds.length === 0) {
-				return [];
-			}
-
-			const sortedIds = filteredIds.sort((a, b) =>
-				pagination.sinceId && !pagination.untilId
-					? (a < b ? -1 : 1)
-					: (a > b ? -1 : 1),
-			).slice(0, pagination.limit);
-
-			const notes: MiNote[] = [];
-			for (const group of groupByPrefix(sortedIds).values()) {
-				const query = this.notesRepository.createQueryBuilder('note')
-					.innerJoinAndSelect('note.user', 'user')
-					.where('note.id IN (:...noteIds)', { noteIds: group });
-
-				notes.push(...await query.getMany());
-			}
-			const order = new Map(sortedIds.map((id, index) => [id, index]));
-			return notes.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-		}
-
 		switch (this.provider) {
 			case 'auto': {
-				return this.searchNoteAuto(q, me, opts, pagination, cacheKey);
+				return this.searchNoteBySql(q, me, opts, pagination, await this.isPgroongaAvailable());
 			}
 			case 'sqlLike':
-				return this.searchNoteByLike(q, me, opts, pagination, false, cacheKey);
+				return this.searchNoteBySql(q, me, opts, pagination, false);
 			case 'sqlPgroonga': {
-				return this.searchNoteByPgroonga(q, me, opts, pagination, false, cacheKey);
+				return this.searchNoteBySql(q, me, opts, pagination, true);
 			}
 			case 'meilisearch': {
 				if (this.hasDetailedSqlFilters(opts)) {
-					return this.searchNoteByLike(q, me, opts, pagination);
+					return this.searchNoteBySql(q, me, opts, pagination, false);
 				}
 
 				if (opts.onlyFollows || opts.onlyMentioned || opts.onlySpecified) {
-					return this.searchNoteByLike(q, me, opts, pagination);
+					return this.searchNoteBySql(q, me, opts, pagination, false);
 				}
 
 				return this.searchNoteByMeilisearch(q, me, opts, pagination);
@@ -311,146 +256,19 @@ export class SearchService {
 	}
 
 	@bindThis
-	private async isCommonTerm(
+	private async searchNoteBySql(
 		q: string,
 		me: MiUser | null,
 		opts: SearchOpts,
+		pagination: SearchPagination,
 		usePgroonga: boolean,
-	): Promise<boolean> {
-		const threshold = this.config.fulltextSearch?.commonTermThreshold;
-		if (typeof threshold !== 'number' || !Number.isSafeInteger(threshold) || threshold < 0) {
-			return false;
-		}
-		const commonTermThreshold: number = threshold;
-
-		const { query: sampling, floorKey } = this.queryNoteBySql(q, me, opts, usePgroonga);
-		const tableSample = this.config.fulltextSearch?.tableSample;
-
-		if (tableSample) {
-			const { ast } = parser.parse(`SELECT * FROM _ TABLESAMPLE ${tableSample}`);
-
-			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-			if (Array.isArray(ast)
-				|| ast.type !== 'select'
-				|| ast.where
-				|| ast.groupby
-				|| ast.having
-				|| ast.orderby
-				|| ast.window
-				|| ast.limit?.value.length
-				|| [ast.from].flat().length !== 1
-			) {
-				throw new Error('malformed tableSample detected');
-			}
-		}
-
-		if (this.queryService.isAlwaysEmpty(sampling)) return false;
-
-		const [{ relkind }]: { relkind: string }[] = await this.db.query('SELECT relkind FROM pg_class WHERE oid = \'note\'::regclass');
-		const partitioned = relkind === 'p';
-
-		const attributes: PropertyDescriptor = Object.create(null);
-		attributes.value = function createSelectExpression(this: SelectQueryBuilder<MiNote>) {
-			let expression = partitioned ? 'SELECT COUNT(*) AS "count" FROM note note' : 'SELECT COUNT(*) AS "count" FROM ONLY note note';
-			if (tableSample) {
-				expression += ` TABLESAMPLE ${tableSample}`;
-			}
-			return expression;
-		};
-
-		if (!partitioned) {
-			Object.defineProperty(sampling, 'createSelectExpression', attributes);
-			const result = await sampling.getRawOne<{ count: string }>();
-			return Number(result?.count ?? 0) > commonTermThreshold;
-		}
-
-		const nowPrefix = prefixOf(this.idService.gen(Date.now(), true));
-		let count = 0;
-		for (const prefix of prefixesDescending(nextPrefix(nowPrefix) ?? nowPrefix, floorKey != null ? prefixOf(floorKey) : undefined)) {
-			const upper = nextPrefix(prefix);
-			const page = sampling.clone()
-				.andWhere('note.id >= :partitionLower', { partitionLower: prefix });
-			if (upper != null) page.andWhere('note.id < :partitionUpper', { partitionUpper: upper });
-			Object.defineProperty(page, 'createSelectExpression', attributes);
-
-			const result = await page.getRawOne<{ count: string }>();
-			count += Number(result?.count ?? 0);
-			if (count > commonTermThreshold) return true;
-		}
-
-		return false;
-	}
-
-	@bindThis
-	private async searchNoteAuto(
-		q: string,
-		me: MiUser | null,
-		opts: SearchOpts,
-		pagination: SearchPagination,
-		cacheKey: string,
 	): Promise<MiNote[]> {
-		const usePgroonga = await this.isPgroongaAvailable();
-		const softLimit = this.meilisearch != null;
-
-		if (this.meilisearch && !this.hasDetailedSqlFilters(opts) && !opts.onlyFollows && !opts.onlyMentioned && !opts.onlySpecified) {
-			if (await this.isCommonTerm(q, me, opts, usePgroonga)) {
-				return this.searchNoteByMeiliSearch(q, me, opts, pagination);
-			}
-		}
-
-		return usePgroonga
-			? this.searchNoteByPgroonga(q, me, opts, pagination, softLimit, cacheKey)
-			: this.searchNoteByLike(q, me, opts, pagination, softLimit, cacheKey);
-	}
-
-	@bindThis
-	private async searchNoteByLike(
-		q: string,
-		me: MiUser | null,
-		opts: SearchOpts,
-		pagination: SearchPagination,
-		softLimit = false,
-		cacheKey?: string,
-	): Promise<MiNote[]> {
-		const { query, floorKey } = this.queryNoteBySql(q, me, opts, false);
+		const { query, floorKey, ceilingKey } = this.queryNoteBySql(q, me, opts, usePgroonga);
 		this.queryService.makePaginationQuery(query, pagination.sinceId, pagination.untilId);
+		const sequentialQuery = usePgroonga ? this.queryNoteBySql(q, me, opts, usePgroonga, true).query : undefined;
+		if (sequentialQuery != null) this.queryService.makePaginationQuery(sequentialQuery, pagination.sinceId, pagination.untilId);
 
-		const notes = await this.queryService.fetchPaginationQueryAcrossPartitions(query, pagination, softLimit ? Number.MAX_SAFE_INTEGER : pagination.limit, { floorKey });
-
-		if (cacheKey && notes.length > 0) {
-			await this.redisClient.multi()
-				.del(cacheKey)
-				.rpush(cacheKey, ...notes.map((note) => note.id))
-				.expire(cacheKey, 300)
-				.exec();
-		}
-
-		return softLimit ? notes.slice(0, pagination.limit) : notes;
-	}
-
-	@bindThis
-	private async searchNoteByPgroonga(
-		q: string,
-		me: MiUser | null,
-		opts: SearchOpts,
-		pagination: SearchPagination,
-		softLimit = false,
-		cacheKey?: string,
-	): Promise<MiNote[]> {
-		const { query, floorKey } = this.queryNoteBySql(q, me, opts, true);
-		this.queryService.makePaginationQuery(query, pagination.sinceId, pagination.untilId);
-
-		const notes = await this.queryService.fetchPaginationQueryAcrossPartitions(query, pagination, softLimit ? Number.MAX_SAFE_INTEGER : pagination.limit, { floorKey });
-
-		if (cacheKey && notes.length > 0) {
-			await this.redisClient.multi()
-				.del(cacheKey)
-				.rpush(cacheKey, ...notes.map((note) => note.id))
-				.expire(cacheKey, 300)
-				.exec();
-		}
-
-		return softLimit ? notes.slice(0, pagination.limit) : notes;
+		return this.queryService.fetchPaginationQueryAcrossPartitions(query, pagination, pagination.limit, { floorKey, ceilingKey, stopAfterPartitionWithHits: true, sequentialQuery });
 	}
 
 	@bindThis
@@ -459,9 +277,11 @@ export class SearchService {
 		me: MiUser | null,
 		opts: SearchOpts,
 		usePgroonga: boolean,
+		sequential = false,
 	) {
 		const query = this.notesRepository.createQueryBuilder('note');
 		let floorKey: string | undefined;
+		let ceilingKey: string | undefined;
 
 		if (opts.userId) {
 			query.andWhere('note.userId = :userId', { userId: opts.userId });
@@ -474,7 +294,7 @@ export class SearchService {
 			.innerJoinAndSelect('note.user', 'user');
 
 		if (usePgroonga) {
-			query.andWhere('concat_ws_unsafe_immutable(\' \', note.cw, note.text) &@~ :q', { q });
+			query.andWhere(sequential ? '(concat_ws_unsafe_immutable(\' \', note.cw, note.text) &@~ :q) IS TRUE' : 'concat_ws_unsafe_immutable(\' \', note.cw, note.text) &@~ :q', { q });
 		} else {
 			query.andWhere('LOWER(concat_ws_unsafe_immutable(\' \', note.cw, note.text)) LIKE :q', { q: `%${ sqlLikeEscape(q.toLowerCase()) }%` });
 		}
@@ -500,6 +320,7 @@ export class SearchService {
 		if (opts.rangeEndAt != null) {
 			const date = this.idService.gen(opts.rangeEndAt + 1, true);
 			query.andWhere('note.id < :rangeEndAt', { rangeEndAt: date });
+			ceilingKey = date;
 		}
 
 		if (opts.onlyFollows) {
@@ -559,7 +380,7 @@ export class SearchService {
 		if (me == null) this.queryService.generateUgcVisibilityQueryForVisitor(query);
 		this.queryService.generateBaseNoteFilteringQuery(query, me);
 
-		return { query, floorKey };
+		return { query, floorKey, ceilingKey };
 	}
 
 	@bindThis

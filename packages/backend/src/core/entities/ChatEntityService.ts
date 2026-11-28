@@ -11,6 +11,7 @@ import type { Packed } from '@/misc/json-schema.js';
 import type { } from '@/models/Blocking.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { UserEntityService } from './UserEntityService.js';
 import { DriveFileEntityService } from './DriveFileEntityService.js';
 import { In } from 'typeorm';
@@ -33,6 +34,7 @@ export class ChatEntityService {
 		private userEntityService: UserEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -69,6 +71,8 @@ export class ChatEntityService {
 			id: message.id,
 			createdAt: this.idService.parse(message.id).date.toISOString(),
 			text: message.text,
+			emojis: await this.customEmojiService.packEmojiIds(message.emojiIds),
+			emojiIds: message.emojiIds ?? undefined,
 			fromUserId: message.fromUserId,
 			fromUser: packedUsers?.get(message.fromUserId) ?? (await this.userEntityService.pack(message.fromUser ?? message.fromUserId, me)),
 			toUserId: message.toUserId,
@@ -148,6 +152,8 @@ export class ChatEntityService {
 			id: message.id,
 			createdAt: this.idService.parse(message.id).date.toISOString(),
 			text: message.text,
+			emojis: await this.customEmojiService.packEmojiIds(message.emojiIds),
+			emojiIds: message.emojiIds ?? undefined,
 			fromUserId: message.fromUserId,
 			toUserId: message.toUserId!,
 			fileId: message.fileId,
@@ -200,6 +206,8 @@ export class ChatEntityService {
 			id: message.id,
 			createdAt: this.idService.parse(message.id).date.toISOString(),
 			text: message.text,
+			emojis: await this.customEmojiService.packEmojiIds(message.emojiIds),
+			emojiIds: message.emojiIds ?? undefined,
 			fromUserId: message.fromUserId,
 			fromUser: packedUsers?.get(message.fromUserId) ?? (await this.userEntityService.pack(message.fromUser ?? message.fromUserId)),
 			toRoomId: message.toRoomId!,

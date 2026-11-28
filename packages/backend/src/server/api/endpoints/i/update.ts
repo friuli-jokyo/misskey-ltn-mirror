@@ -7,7 +7,6 @@ import RE2 from 're2';
 import * as mfm from 'mfm-js';
 import { Inject, Injectable } from '@nestjs/common';
 import ms from 'ms';
-import * as htmlParser from 'node-html-parser';
 import { extractCustomEmojisFromMfm } from '@/misc/extract-custom-emojis-from-mfm.js';
 import { extractHashtags } from '@/misc/extract-hashtags.js';
 import * as Acct from '@/misc/acct.js';
@@ -22,6 +21,7 @@ import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { AccountUpdateService } from '@/core/AccountUpdateService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { HashtagService } from '@/core/HashtagService.js';
 import { DI } from '@/di-symbols.js';
@@ -33,6 +33,7 @@ import { HttpRequestService } from '@/core/HttpRequestService.js';
 import type { Config } from '@/config.js';
 import { AvatarDecorationService } from '@/core/AvatarDecorationService.js';
 import { notificationRecieveConfig } from '@/models/json-schema/user.js';
+import { parseUntrustedHtml } from '@/misc/parse-untrusted-html.js';
 import { ApiLoggerService } from '../../ApiLoggerService.js';
 import { ApiError } from '../../error.js';
 
@@ -286,6 +287,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private httpRequestService: HttpRequestService,
 		private avatarDecorationService: AvatarDecorationService,
 		private utilityService: UtilityService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, _user, token) => {
 			const user = await this.usersRepository.findOneByOrFail({ id: _user.id }) as MiLocalUser;
@@ -551,7 +553,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				emojis = emojis.concat(extractCustomEmojisFromMfm(tokens));
 			}
 
-			updates.emojis = emojis;
+			updates.emojiIds = await this.customEmojiService.resolveEmojiCodes(user.id, [...new Set(emojis)]);
+			updates.emojis = Object.keys(updates.emojiIds);
 			updates.tags = tags;
 
 			// ハッシュタグ更新
@@ -603,7 +606,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		try {
 			const html = await this.httpRequestService.getHtml(url);
 
-			const doc = htmlParser.parse(html);
+			const doc = parseUntrustedHtml(html);
 
 			const myLink = `${this.config.url}/@${user.username}`;
 

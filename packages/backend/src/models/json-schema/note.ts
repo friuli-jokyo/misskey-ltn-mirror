@@ -176,6 +176,14 @@ export const packedNoteSchema = {
 				}],
 			},
 		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		channelId: {
 			type: 'string',
 			optional: true, nullable: true,

@@ -9,6 +9,7 @@ import type { FlashsRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '../../error.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 export const meta = {
 	tags: ['flash'],
@@ -59,6 +60,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.flashsRepository)
 		private flashsRepository: FlashsRepository,
+		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const flash = await this.flashsRepository.findOneBy({ id: ps.flashId });
@@ -76,6 +78,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						([key, val]) => (key !== 'flashId') && Object.hasOwn(paramDef.properties, key),
 					),
 				),
+				...(ps.title !== undefined || ps.summary !== undefined ? {
+					emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [ps.title ?? flash.title, ps.summary ?? flash.summary]),
+				} : {}),
 			});
 		});
 	}

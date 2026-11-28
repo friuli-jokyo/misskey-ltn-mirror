@@ -56,7 +56,7 @@ export interface UseNoteElements {
 }
 
 export interface UseNoteOptions {
-	inTimeline?: boolean;
+	inTimeline?: ExtractInjectedType<typeof DIType['inTimeline']>;
 	tl_withSensitive?: Ref<boolean>;
 	inChannel?: ExtractInjectedType<typeof DIType['inChannel']>;
 	currentClip?: Ref<Misskey.entities.Clip | null> | null;
@@ -99,7 +99,7 @@ export function useNote(
 	els: UseNoteElements = {},
 	options: UseNoteOptions = {},
 ) {
-	const inTimeline = options.inTimeline ?? false;
+	const inTimeline = options.inTimeline ?? null;
 	const tl_withSensitive = options.tl_withSensitive ?? ref(true);
 	const inChannel = options.inChannel ?? null;
 	const currentClip = options.currentClip ?? null;
@@ -114,7 +114,10 @@ export function useNote(
 		let result: Misskey.entities.Note | null = deepClone(rawNote);
 		for (const interruptor of noteViewInterruptors) {
 			try {
-				result = interruptor.handler(result!) as Misskey.entities.Note | null;
+				// @ts-expect-error
+				let { inTimeline, inChannel, promoted, ...input } = result;
+				// @ts-expect-error
+				result = { ...interruptor.handler({ ...input, inTimeline: inTimeline?.value, inChannel: inChannel?.value }), promoted };
 
 				// nullになった場合（非表示）はこれ以上やることがないのでループを抜ける
 				if (result == null) {
@@ -127,7 +130,9 @@ export function useNote(
 		if (result == null) {
 			hideByPlugin = true;
 		} else {
-			rawNote = result;
+			// @ts-expect-error
+			let { inTimeline, inChannel, ...input } = result;
+			rawNote = input;
 		}
 	}
 
@@ -150,7 +155,7 @@ export function useNote(
 
 	// ミュート判定
 	// mutedはミュート解除の操作で書き換わるのでrefだが、hardMutedは解除できないのでリアクティブにしない
-	const muted = ref($i ? checkNoteWordMute(appearNote, $i, $i.mutedWords) || checkBuiltinSoftMute(appearNote, inTimeline && !tl_withSensitive.value) : false);
+	const muted = ref($i ? checkNoteWordMute(appearNote, $i, $i.mutedWords) || checkBuiltinSoftMute(appearNote, !!inTimeline && !tl_withSensitive.value) : false);
 	const hardMuted = props.withHardMute && $i ? checkNoteWordMute(appearNote, $i, $i.hardMutedWords) : false;
 
 	// 導出値

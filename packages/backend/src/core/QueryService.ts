@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { setTimeout } from 'node:timers/promises';
 import { Inject, Injectable } from '@nestjs/common';
 import { Brackets, DataSource, In, ObjectLiteral } from 'typeorm';
 import { DI } from '@/di-symbols.js';
@@ -12,7 +13,7 @@ import type { UserProfilesRepository, FollowingsRepository, ChannelFollowingsRep
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
 import { PartitionMigrationStateService } from '@/core/PartitionMigrationStateService.js';
-import { groupByPrefix, nextPrefix, ordinalToPrefix, prefixesAscending, prefixesDescending, prefixOf, prefixToOrdinal } from '@/misc/partition.js';
+import { groupByPrefix, isPartitionPrefix, nextPrefix, ordinalToPrefix, prefixesAscending, prefixesDescending, prefixOf, prefixToOrdinal } from '@/misc/partition.js';
 import type { SelectQueryBuilder } from 'typeorm';
 
 @Injectable()
@@ -107,9 +108,9 @@ export class QueryService {
 	}
 
 	@bindThis
-	private async globalNoteFloor(): Promise<string | undefined> {
+	public async globalNoteFloor(): Promise<string | undefined> {
 		if (!await this.partitionMigrationStateService.isPhaseFinished('userNoteIdFloorBackfill')) return undefined;
-		const [{ floor }]: { floor: string | null }[] = await this.db.query('SELECT LEAST((SELECT min("id") FROM "user"), (SELECT min("noteIdFloor") FROM "user")) AS "floor"');
+		const [{ floor }]: { floor: string | null }[] = await this.db.query('SELECT LEAST((SELECT "id" FROM "user" ORDER BY "id" LIMIT 1), (SELECT "noteIdFloor" FROM "user" WHERE "noteIdFloor" IS NOT NULL ORDER BY "noteIdFloor" LIMIT 1)) AS "floor"');
 		return floor ?? undefined;
 	}
 
@@ -123,7 +124,7 @@ export class QueryService {
 		q: SelectQueryBuilder<T>,
 		ps: { sinceId?: string | null; untilId?: string | null; sinceDate?: number | null; untilDate?: number | null },
 		limit: number,
-		opts: { floorKey?: string } = {},
+		opts: { floorKey?: string; ceilingKey?: string; stopAfterPartitionWithHits?: boolean; sequentialQuery?: SelectQueryBuilder<T> } = {},
 	): Promise<T[]> {
 		if (this.isAlwaysEmpty(q)) return [];
 
@@ -132,35 +133,90 @@ export class QueryService {
 		const sinceId = ps.sinceId ?? (ps.sinceDate ? this.idService.gen(ps.sinceDate, true) : undefined);
 		const untilId = ps.untilId ?? (ps.untilDate ? this.idService.gen(ps.untilDate, true) : undefined);
 
+		const lowerOf = (a: string, b: string): string => prefixToOrdinal(a) <= prefixToOrdinal(b) ? a : b;
+		const higherOf = (a: string, b: string): string => prefixToOrdinal(a) >= prefixToOrdinal(b) ? a : b;
+		const prefixOr = (key: string | undefined, fallback: string): string => key != null && isPartitionPrefix(prefixOf(key)) ? prefixOf(key) : fallback;
+
 		const nowPrefix = prefixOf(this.idService.gen(Date.now(), true));
-		const ceilingPrefix = nextPrefix(nowPrefix) ?? nowPrefix;
+		const nowCeilingPrefix = nextPrefix(nowPrefix) ?? nowPrefix;
+		const ceilingPrefix = lowerOf(prefixOr(opts.ceilingKey, nowCeilingPrefix), nowCeilingPrefix);
 		const floorKey = opts.floorKey ?? await this.globalNoteFloor();
 		const floorPrefix = floorKey != null ? prefixOf(floorKey) : ordinalToPrefix(0);
 
-		const lowerOf = (a: string, b: string): string => prefixToOrdinal(a) <= prefixToOrdinal(b) ? a : b;
-		const higherOf = (a: string, b: string): string => prefixToOrdinal(a) >= prefixToOrdinal(b) ? a : b;
-
 		const prefixes = ascending
 			? prefixesAscending(
-				higherOf(sinceId != null ? prefixOf(sinceId) : floorPrefix, floorPrefix),
-				lowerOf(untilId != null ? prefixOf(untilId) : ceilingPrefix, ceilingPrefix),
+				higherOf(prefixOr(sinceId, floorPrefix), floorPrefix),
+				lowerOf(prefixOr(untilId, ceilingPrefix), ceilingPrefix),
 			)
 			: prefixesDescending(
-				lowerOf(untilId != null ? prefixOf(untilId) : ceilingPrefix, ceilingPrefix),
-				higherOf(sinceId != null ? prefixOf(sinceId) : floorPrefix, floorPrefix),
+				lowerOf(prefixOr(untilId, ceilingPrefix), ceilingPrefix),
+				higherOf(prefixOr(sinceId, floorPrefix), floorPrefix),
 			);
 
 		const acc: T[] = [];
 		for (const prefix of prefixes) {
 			if (acc.length >= limit) break;
+			if (prefix === untilId) continue;
 			const upper = nextPrefix(prefix);
-			const page = q.clone()
-				.andWhere(`${q.alias}.id >= :partitionLower`, { partitionLower: prefix })
-				.limit(limit - acc.length);
-			if (upper != null) page.andWhere(`${q.alias}.id < :partitionUpper`, { partitionUpper: upper });
-			acc.push(...await page.getMany());
+			const pageOf = (query: SelectQueryBuilder<T>) => {
+				const page = query.clone()
+					.andWhere(`${q.alias}.id >= :partitionLower`, { partitionLower: prefix })
+					.limit(limit - acc.length);
+				if (upper != null) page.andWhere(`${q.alias}.id < :partitionUpper`, { partitionUpper: upper });
+				return page;
+			};
+			acc.push(...await (opts.sequentialQuery != null ? this.raceSequentialPage(pageOf(q), pageOf(opts.sequentialQuery)) : pageOf(q).getMany()));
+			if (opts.stopAfterPartitionWithHits && acc.length > 0) break;
 		}
 		return acc.slice(0, limit);
+	}
+
+	@bindThis
+	private async raceSequentialPage<T extends ObjectLiteral>(indexPage: SelectQueryBuilder<T>, sequentialPage: SelectQueryBuilder<T>): Promise<T[]> {
+		const runner = this.db.createQueryRunner();
+		let indexFinished = false;
+		let selecting = false;
+		let selected = false;
+		let pid: number | null = null;
+		let cancelling: Promise<void> = Promise.resolve();
+
+		const cancelSequential = async () => {
+			while (!selected) {
+				if (selecting) await this.db.query('SELECT pg_cancel_backend($1)', [pid]);
+				await setTimeout(10);
+			}
+		};
+
+		const index = indexPage.getMany().then(rows => {
+			indexFinished = true;
+			cancelling = cancelSequential();
+			return rows;
+		});
+
+		const sequential = (async () => {
+			try {
+				const client = await runner.connect();
+				pid = client.processID;
+				if (indexFinished) return [];
+				await runner.startTransaction();
+				await runner.query('SET LOCAL jit = off');
+				if (indexFinished) return [];
+				selecting = true;
+				return await sequentialPage.setQueryRunner(runner).getMany();
+			} finally {
+				selected = true;
+				await cancelling;
+				if (runner.isTransactionActive) await runner.rollbackTransaction();
+			}
+		})();
+
+		void sequential.catch(() => undefined).finally(() => runner.release());
+
+		try {
+			return await Promise.any([index, sequential]);
+		} catch (err) {
+			throw (err as AggregateError).errors[0];
+		}
 	}
 
 	@bindThis

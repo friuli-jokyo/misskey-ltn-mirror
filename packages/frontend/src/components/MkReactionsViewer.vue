@@ -39,7 +39,7 @@ import { getEmojiNameFromReaction, isLocalCustomEmojiReaction } from '@@/js/emoj
 import XReaction from '@/components/MkReactionsViewer.reaction.vue';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { getUsableCustomEmoji } from '@/custom-emojis.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { DI } from '@/di.js';
 
@@ -89,7 +89,7 @@ function canReact(reaction: string) {
 	if (!$i) return false;
 	// TODO: CheckPermissions
 	return isLocalCustomEmojiReaction(reaction)
-		? customEmojisMap.has(getEmojiNameFromReaction(reaction))
+		? getUsableCustomEmoji(getEmojiNameFromReaction(reaction)) != null || getEmojiNameFromReaction(reaction).startsWith('_')
 		: isSupportedEmoji(reaction);
 }
 
@@ -101,7 +101,7 @@ function getScale(name: string): number {
 	if (!match) {
 		return 1;
 	}
-	const emoji = customEmojisMap.get(match[0]);
+	const emoji = getUsableCustomEmoji(match[0]);
 	return emoji?.conspicuousScale || 1;
 }
 

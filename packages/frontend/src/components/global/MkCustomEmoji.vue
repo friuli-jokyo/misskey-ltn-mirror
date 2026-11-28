@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	draggable="false"
 	style="-webkit-user-drag: none;"
 />
-<span v-else-if="errored">:{{ customEmojiName }}:</span>
+<span v-else-if="errored">{{ alt }}</span>
 <img
 	v-else
 	:class="[$style.root, { [$style.normal]: normal, [$style.noStyle]: noStyle }]"
@@ -37,11 +37,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, inject, ref } from 'vue';
-import { normalizeCustomEmojiName, isLocalCustomEmojiName, getCustomEmojiImagePath } from '@@/js/emoji-name.js';
+import { computed, defineAsyncComponent, inject, ref, watch } from 'vue';
+import { normalizeCustomEmojiName, isLocalCustomEmojiName, getCustomEmojiImagePath, isCustomEmojiImagePath } from '@@/js/emoji-name.js';
 import type { MenuItem } from '@/types/menu.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { getUsableCustomEmoji, toWrittenEmojiKey } from '@/custom-emojis.js';
 import * as os from '@/os.js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
@@ -64,13 +64,14 @@ const props = defineProps<{
 	menuReaction?: boolean;
 	fallbackToImage?: boolean;
 	ignoreMuted?: boolean;
+	emojiId?: string | null;
 }>();
 
 const react = inject(DI.mfmEmojiReactCallback, null);
 
 const customEmojiName = computed(() => normalizeCustomEmojiName(props.name));
 const isLocal = computed(() => isLocalCustomEmojiName(customEmojiName.value, props.host));
-const emojiCodeToMute = makeEmojiMuteKey(props);
+const emojiCodeToMute = computed(() => makeEmojiMuteKey(props));
 const isMuted = checkEmojiMuted(emojiCodeToMute);
 const shouldMute = computed(() => !props.ignoreMuted && isMuted.value);
 
@@ -79,7 +80,7 @@ const rawUrl = computed(() => {
 		return props.url;
 	}
 	if (isLocal.value) {
-		return customEmojisMap.get(customEmojiName.value)?.url ?? null;
+		return getUsableCustomEmoji(customEmojiName.value)?.url ?? (customEmojiName.value.startsWith('_') ? getCustomEmojiImagePath(customEmojiName.value, null) : null);
 	}
 	return getCustomEmojiImagePath(customEmojiName.value, props.host);
 });
@@ -88,7 +89,7 @@ const url = computed(() => {
 	if (rawUrl.value == null) return undefined;
 
 	const proxied =
-		(rawUrl.value.startsWith('/emoji/') || (props.useOriginalSize && isLocal.value))
+		(isCustomEmojiImagePath(rawUrl.value) || (props.useOriginalSize && isLocal.value))
 			? rawUrl.value
 			: getProxiedImageUrl(
 				rawUrl.value,
@@ -101,8 +102,16 @@ const url = computed(() => {
 		: proxied;
 });
 
-const alt = computed(() => `:${customEmojiName.value}:`);
+const alt = computed(() => isLocal.value ? toWrittenEmojiKey(`:${customEmojiName.value}:`) : `:${customEmojiName.value}:`);
+
+const writtenKey = computed(() => props.emojiId != null ? toWrittenEmojiKey(`:_${props.emojiId}:`) : `:${props.name}:`);
 const errored = ref(url.value == null);
+
+// url が差し替わったときに前の絵文字の読み込み失敗状態を引きずらないようにする
+// (errored が立っている間は <img> 自体が描画されないので load イベントでは復帰できない)
+watch(url, (v) => {
+	errored.value = v == null;
+});
 
 function onClick(ev: PointerEvent) {
 	if (props.menu) {
@@ -110,7 +119,7 @@ function onClick(ev: PointerEvent) {
 
 		menuItems.push({
 			type: 'label',
-			text: `:${props.name}:`,
+			text: alt.value,
 		});
 
 		if (isLocal.value) {
@@ -118,7 +127,7 @@ function onClick(ev: PointerEvent) {
 				text: i18n.ts.copy,
 				icon: 'ti ti-copy',
 				action: () => {
-					copyToClipboard(`:${props.name}:`);
+					copyToClipboard(writtenKey.value);
 				},
 			});
 		}
@@ -128,7 +137,7 @@ function onClick(ev: PointerEvent) {
 				text: i18n.ts.doReaction,
 				icon: 'ti ti-plus',
 				action: () => {
-					react(`:${props.name}:`);
+					react(props.emojiId != null ? `:_${props.emojiId}:` : `:${props.name}:`);
 				},
 			});
 		}
@@ -174,7 +183,7 @@ function onClick(ev: PointerEvent) {
 				text: i18n.ts.addToEmojiPalette,
 				icon: 'ti ti-palette',
 				action: () => {
-					addToEmojiPalette(`:${props.name}:`);
+					addToEmojiPalette(props.emojiId != null ? `:_${props.emojiId}:` : `:${props.name}:`);
 				},
 			});
 		}
@@ -207,9 +216,11 @@ async function edit(name: string) {
 }
 
 function mute() {
+	// 確認ダイアログを開いている間に props が変わっても、ダイアログに出したものと同じ絵文字を対象にする
+	const targetEmojiCode = emojiCodeToMute.value;
 	const titleEmojiName = isLocal.value
-		? `:${customEmojiName.value}:`
-		: emojiCodeToMute;
+		? alt.value
+		: targetEmojiCode;
 	os.confirm({
 		type: 'question',
 		title: i18n.tsx.muteX({ x: titleEmojiName }),
@@ -217,14 +228,15 @@ function mute() {
 		if (canceled) {
 			return;
 		}
-		muteEmoji(emojiCodeToMute);
+		muteEmoji(targetEmojiCode);
 	});
 }
 
 function unmute() {
+	const targetEmojiCode = emojiCodeToMute.value;
 	const titleEmojiName = isLocal.value
-		? `:${customEmojiName.value}:`
-		: emojiCodeToMute;
+		? alt.value
+		: targetEmojiCode;
 	os.confirm({
 		type: 'question',
 		title: i18n.tsx.unmuteX({ x: titleEmojiName }),
@@ -232,7 +244,7 @@ function unmute() {
 		if (canceled) {
 			return;
 		}
-		unmuteEmoji(emojiCodeToMute);
+		unmuteEmoji(targetEmojiCode);
 	});
 }
 

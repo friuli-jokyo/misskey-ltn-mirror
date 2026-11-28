@@ -91,6 +91,9 @@ const REPEATABLE_SYSTEM_JOB_DEF = [{
 }, {
 	name: 'partitionMigration',
 	pattern: '*/5 * * * *',
+}, {
+	name: 'tickExpressionReview',
+	pattern: '*/5 * * * *',
 }];
 
 function parseRedisInfo(infoText: string): Record<string, string> {

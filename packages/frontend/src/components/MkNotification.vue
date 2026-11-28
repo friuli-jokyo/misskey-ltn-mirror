@@ -11,7 +11,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-else-if="notification.type === 'reaction:grouped' && notification.note.reactionAcceptance === 'likeOnly'" :class="[$style.icon, $style.icon_reactionGroupHeart]"><i class="ti ti-heart" style="line-height: 1;"></i></div>
 		<div v-else-if="notification.type === 'reaction:grouped'" :class="[$style.icon, $style.icon_reactionGroup]"><i class="ti ti-plus" style="line-height: 1;"></i></div>
 		<div v-else-if="notification.type === 'renote:grouped'" :class="[$style.icon, $style.icon_renoteGroup]"><i class="ti ti-repeat" style="line-height: 1;"></i></div>
-		<MkAvatar v-else-if="'user' in notification" :class="$style.icon" :user="notification.user" link preview small/>
+		<MkAvatar v-else-if="'user' in notification && notification.user != null" :class="$style.icon" :user="notification.user" link preview small/>
+		<MkAvatar v-else-if="notification.type === 'expressionReview'" :class="$style.icon" :user="$i" link preview small/>
 		<img v-else-if="'icon' in notification && notification.icon != null" :class="[$style.icon, $style.icon_app]" :src="notification.icon" alt=""/>
 		<div
 			:class="[$style.subIcon, {
@@ -31,6 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				[$style.t_createToken]: notification.type === 'createToken',
 				[$style.t_chatRoomInvitationReceived]: notification.type === 'chatRoomInvitationReceived',
 				[$style.t_roleAssigned]: notification.type === 'roleAssigned' && notification.role.iconUrl == null,
+				[$style.t_expression]: notification.type === 'expressionReview' || notification.type === 'expressionRequest',
 			}]"
 		>
 			<i v-if="notification.type === 'follow'" class="ti ti-plus"></i>
@@ -48,6 +50,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<i v-else-if="notification.type === 'login'" class="ti ti-login-2"></i>
 			<i v-else-if="notification.type === 'createToken'" class="ti ti-key"></i>
 			<i v-else-if="notification.type === 'chatRoomInvitationReceived'" class="ti ti-messages"></i>
+			<i v-else-if="notification.type === 'expressionReview'" :class="expressionReviewEventIcon[notification.event]"></i>
+			<i v-else-if="notification.type === 'expressionRequest'" :class="expressionRequestEventIcon[notification.event]"></i>
 			<template v-else-if="notification.type === 'roleAssigned'">
 				<img v-if="notification.role.iconUrl" style="height: 1.3em; vertical-align: -22%;" :src="notification.role.iconUrl" alt=""/>
 				<i v-else class="ti ti-badges"></i>
@@ -79,6 +83,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<span v-else-if="notification.type === 'reaction:grouped'">{{ i18n.tsx._notification.reactedBySomeUsers({ n: getActualReactedUsersCount(notification) }) }}</span>
 			<span v-else-if="notification.type === 'renote:grouped'">{{ i18n.tsx._notification.renotedBySomeUsers({ n: notification.users.length }) }}</span>
 			<span v-else-if="notification.type === 'app'">{{ notification.header }}</span>
+			<MkA v-else-if="(notification.type === 'expressionReview' || notification.type === 'expressionRequest') && notification.user != null" v-user-preview="notification.user.id" :class="$style.headerName" :to="userPage(notification.user)"><MkUserName :user="notification.user"/></MkA>
+			<MkA v-else-if="notification.type === 'expressionReview'" :class="$style.headerName" :to="`/expression-packs/${notification.packId}`">{{ notification.packName }}</MkA>
 			<MkTime v-if="withTime" :time="notification.createdAt" :class="$style.headerTime"/>
 		</header>
 		<div>
@@ -147,6 +153,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkButton :class="$style.followRequestCommandButton" rounded danger @click="rejectFollowRequest()"><i class="ti ti-x"></i> {{ i18n.ts.reject }}</MkButton>
 				</div>
 			</template>
+			<span v-else-if="notification.type === 'expressionReview' && notification.user == null" :class="$style.text">{{ expressionReviewStatusTextOf(notification) }}</span>
+			<MkA v-else-if="notification.type === 'expressionReview' || notification.type === 'expressionRequest'" :class="$style.text" :to="`/expression-packs/${notification.packId}`">{{ notification.packName }}</MkA>
 			<span v-else-if="notification.type === 'test'" :class="$style.text">{{ i18n.ts._notification.notificationWillBeDisplayedLikeThis }}</span>
 			<span v-else-if="notification.type === 'app'" :class="$style.text">
 				<Mfm :text="notification.body" :nowrap="false"/>
@@ -185,6 +193,7 @@ import { notePage } from '@@/js/note.js';
 import { userPage } from '@@/js/user.js';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { expressionStatusLabelOf } from '@/utility/expression-status.js';
 import { ensureSignin } from '@/i.js';
 
 const $i = ensureSignin();
@@ -214,16 +223,58 @@ const exportEntityName = {
 	userList: i18n.ts.lists,
 } as const satisfies Record<ExportCompletedNotification['exportedEntity'], string>;
 
+type ExpressionReviewNotification = Misskey.entities.Notification & { type: 'expressionReview' };
+type ExpressionRequestNotification = Misskey.entities.Notification & { type: 'expressionRequest' };
+
+const expressionReviewEventIcon = {
+	hearted: 'ti ti-heart',
+	issued: 'ti ti-alert-triangle',
+	platinumHearted: 'ti ti-heart-filled',
+	disqualified: 'ti ti-heart-broken',
+	revertedByChecklist: 'ti ti-list-check',
+	approved: 'ti ti-check',
+	withdrawn: 'ti ti-arrow-back-up',
+	revoked: 'ti ti-ban',
+	graveyarded: 'ti ti-grave',
+	statusChanged: 'ti ti-arrow-right',
+} as const satisfies Record<ExpressionReviewNotification['event'], string>;
+
+const expressionReviewEventStatus = {
+	hearted: 'pending',
+	issued: 'pending',
+	platinumHearted: 'qualified',
+	disqualified: 'pending',
+	revertedByChecklist: 'pending',
+	approved: 'approved',
+	withdrawn: 'graveyard',
+	revoked: 'graveyard',
+	graveyarded: 'graveyard',
+} as const satisfies Record<Exclude<ExpressionReviewNotification['event'], 'statusChanged'>, keyof typeof i18n.ts._expressionPack._status>;
+
+function expressionReviewStatusTextOf(notification: ExpressionReviewNotification): string {
+	const status = notification.event === 'statusChanged' ? notification.status : expressionReviewEventStatus[notification.event];
+	return status != null ? expressionStatusLabelOf(status) : '';
+}
+
+const expressionRequestEventIcon = {
+	created: 'ti ti-message-plus',
+	hearted: 'ti ti-heart',
+	issued: 'ti ti-alert-triangle',
+	platinumHearted: 'ti ti-heart-filled',
+	rejected: 'ti ti-x',
+	approved: 'ti ti-circle-check',
+} as const satisfies Record<ExpressionRequestNotification['event'], string>;
+
 const followRequestDone = ref(false);
 
 const acceptFollowRequest = () => {
-	if (!('user' in props.notification)) return;
+	if (!('user' in props.notification) || props.notification.user == null) return;
 	followRequestDone.value = true;
 	misskeyApi('following/requests/accept', { userId: props.notification.user.id });
 };
 
 const rejectFollowRequest = () => {
-	if (!('user' in props.notification)) return;
+	if (!('user' in props.notification) || props.notification.user == null) return;
 	followRequestDone.value = true;
 	misskeyApi('following/requests/reject', { userId: props.notification.user.id });
 };
@@ -390,6 +441,11 @@ function getActualReactedUsersCount(notification: Misskey.entities.Notification)
 }
 
 .t_chatRoomInvitationReceived {
+	background: var(--eventOther);
+	pointer-events: none;
+}
+
+.t_expression {
 	background: var(--eventOther);
 	pointer-events: none;
 }

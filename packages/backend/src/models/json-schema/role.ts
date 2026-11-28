@@ -137,6 +137,46 @@ export const packedRoleCondFormulaFollowersOrFollowingOrNotesSchema = {
 	},
 } as const;
 
+export const packedRoleCondFormulaExpressionReviewKappaSchema = {
+	type: 'object',
+	properties: {
+		id: {
+			type: 'string', optional: false,
+		},
+		type: {
+			type: 'string',
+			nullable: false, optional: false,
+			enum: ['expressionReviewKappaMoreThanOrEq'],
+		},
+		alpha: {
+			type: 'number',
+			nullable: false, optional: false,
+		},
+		value: {
+			type: 'number',
+			nullable: false, optional: false,
+		},
+	},
+} as const;
+
+export const packedRoleCondFormulaExpressionReviewCountSchema = {
+	type: 'object',
+	properties: {
+		id: {
+			type: 'string', optional: false,
+		},
+		type: {
+			type: 'string',
+			nullable: false, optional: false,
+			enum: ['expressionReviewCountMoreThanOrEq'],
+		},
+		value: {
+			type: 'number',
+			nullable: false, optional: false,
+		},
+	},
+} as const;
+
 export const packedRoleCondFormulaValueSchema = {
 	type: 'object',
 	oneOf: [
@@ -160,6 +200,12 @@ export const packedRoleCondFormulaValueSchema = {
 		},
 		{
 			ref: 'RoleCondFormulaFollowersOrFollowingOrNotes',
+		},
+		{
+			ref: 'RoleCondFormulaExpressionReviewKappa',
+		},
+		{
+			ref: 'RoleCondFormulaExpressionReviewCount',
 		},
 	],
 } as const;
@@ -372,6 +418,38 @@ export const packedRolePoliciesSchema = {
 			optional: false, nullable: false,
 		},
 		watermarkAvailable: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		canCreateExpressionPack: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		expressionPackDraftLimit: {
+			type: 'integer',
+			optional: false, nullable: false,
+		},
+		emojiEachExpressionPackVersionsLimit: {
+			type: 'integer',
+			optional: false, nullable: false,
+		},
+		canReviewExpressionPack: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		canNominateExpressionPack: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		canRequestExpressionPack: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		expressionPackRequestLimit: {
+			type: 'integer',
+			optional: false, nullable: false,
+		},
+		canCreateExpressionPackRequestRegulation: {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},

@@ -150,14 +150,20 @@ export function updateCurrentAccount(accountData: Partial<Misskey.entities.MeDet
 export async function refreshCurrentAccount() {
 	if (!$i) return;
 	const me = $i;
-	return fetchAccount($i.token, $i.id).then(replaceCurrentAccountData).catch(reason => {
+	return fetchAccount($i.token, $i.id).then(replaceCurrentAccountData).catch(async reason => {
 		if (reason === isAccountDeleted) {
-			removeAccount(host, me.id);
-			if (Object.keys(store.s.accountTokens).length > 0) {
-				login(Object.values(store.s.accountTokens)[0]);
-			} else {
-				signout();
+			await removeAccount(host, me.id);
+			for (const token of Object.values(store.s.accountTokens)) {
+				const alive = await fetchAccount(token).then(() => true, otherReason => {
+					if (otherReason !== isAccountDeleted) throw otherReason;
+					return false;
+				});
+				if (alive) {
+					login(token);
+					return;
+				}
 			}
+			signout();
 		}
 	});
 }

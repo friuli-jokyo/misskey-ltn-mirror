@@ -375,6 +375,7 @@ describe('AbuseReportNotificationService', () => {
 					resolved: false,
 					forwarded: false,
 					comment: 'test',
+					emojiIds: null,
 					moderationNote: '',
 					resolvedAs: null,
 					targetUserHost: null,

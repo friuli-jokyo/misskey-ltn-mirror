@@ -14,6 +14,11 @@ export class MiChatMessage {
 	@PrimaryColumn(id())
 	public id: string;
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Index()
 	@Column({
 		...id(),

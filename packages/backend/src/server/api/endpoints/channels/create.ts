@@ -12,6 +12,7 @@ import { IdService } from '@/core/IdService.js';
 import { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '../../error.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 export const meta = {
 	tags: ['channels'],
@@ -70,6 +71,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		private idService: IdService,
 		private channelEntityService: ChannelEntityService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			let banner = null;
@@ -89,6 +91,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				userId: me.id,
 				name: ps.name,
 				description: ps.description ?? null,
+				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [ps.name, ps.description]),
 				bannerId: banner ? banner.id : null,
 				isSensitive: ps.isSensitive ?? false,
 				anonymousStrategy: ps.anonymousStrategy ?? null,

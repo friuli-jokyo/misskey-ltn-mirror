@@ -40,6 +40,21 @@ export const packedClipSchema = {
 			type: 'string',
 			optional: false, nullable: true,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		isPublic: {
 			type: 'boolean',
 			optional: false, nullable: false,

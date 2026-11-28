@@ -1,0 +1,71 @@
+<!--
+SPDX-FileCopyrightText: syuilo and misskey-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<div class="_gaps_m">
+	<MkInfo>{{ i18n.ts.reloadRequiredToApplySettings }}</MkInfo>
+
+	<div class="_buttons">
+		<MkButton inline @click="enableAllDataSaver">{{ i18n.ts.enableAll }}</MkButton>
+		<MkButton inline @click="disableAllDataSaver">{{ i18n.ts.disableAll }}</MkButton>
+	</div>
+	<div class="_gaps_m">
+		<MkSwitch v-model="dataSaver.media">
+			{{ i18n.ts._dataSaver._media.title }}
+			<template #caption>{{ i18n.ts._dataSaver._media.description }}</template>
+		</MkSwitch>
+		<MkSwitch v-model="dataSaver.avatar">
+			{{ i18n.ts._dataSaver._avatar.title }}
+			<template #caption>{{ i18n.ts._dataSaver._avatar.description }}</template>
+		</MkSwitch>
+		<MkSwitch v-model="dataSaver.disableUrlPreview" :disabled="!instance.enableUrlPreview">
+			{{ i18n.ts._dataSaver._disableUrlPreview.title }}
+			<template #caption>{{ i18n.ts._dataSaver._disableUrlPreview.description }}</template>
+		</MkSwitch>
+		<MkSwitch v-model="dataSaver.urlPreviewThumbnail" :disabled="!instance.enableUrlPreview || dataSaver.disableUrlPreview">
+			{{ i18n.ts._dataSaver._urlPreviewThumbnail.title }}
+			<template #caption>{{ i18n.ts._dataSaver._urlPreviewThumbnail.description }}</template>
+		</MkSwitch>
+		<MkSwitch v-model="dataSaver.code">
+			{{ i18n.ts._dataSaver._code.title }}
+			<template #caption>{{ i18n.ts._dataSaver._code.description }}</template>
+		</MkSwitch>
+	</div>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { ref, watch } from 'vue';
+import MkSwitch from '@/components/MkSwitch.vue';
+import MkButton from '@/components/MkButton.vue';
+import MkInfo from '@/components/MkInfo.vue';
+import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
+import { instance } from '@/instance.js';
+
+const dataSaver = ref(prefer.s.dataSaver);
+
+function enableAllDataSaver() {
+	const g = { ...prefer.s.dataSaver };
+
+	(Object.keys(g) as (keyof typeof g)[]).forEach((key) => { g[key] = true; });
+
+	dataSaver.value = g;
+}
+
+function disableAllDataSaver() {
+	const g = { ...prefer.s.dataSaver };
+
+	(Object.keys(g) as (keyof typeof g)[]).forEach((key) => { g[key] = false; });
+
+	dataSaver.value = g;
+}
+
+watch(dataSaver, (to) => {
+	prefer.commit('dataSaver', to);
+}, {
+	deep: true,
+});
+</script>

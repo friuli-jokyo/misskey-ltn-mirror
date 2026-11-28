@@ -54,6 +54,8 @@ defineProps<{
 <style lang="scss" module>
 .root {
 	position: relative;
+	display: flex;
+	flex-flow: column;
 }
 
 .banner {
@@ -111,6 +113,7 @@ defineProps<{
 	padding: 16px;
 	font-size: 0.8em;
 	border-top: solid 0.5px var(--MI_THEME-divider);
+	flex: 1;
 }
 
 .mfm {

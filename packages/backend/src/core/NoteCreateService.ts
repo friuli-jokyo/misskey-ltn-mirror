@@ -62,6 +62,8 @@ import { QueryService } from '@/core/QueryService.js';
 import { FeaturedService } from '@/core/FeaturedService.js';
 import { FanoutTimelineService } from '@/core/FanoutTimelineService.js';
 import { UtilityService } from '@/core/UtilityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+import type { MiEmoji } from '@/models/Emoji.js';
 import { UserBlockingService } from '@/core/UserBlockingService.js';
 import { isReply } from '@/misc/is-reply.js';
 import { trackPromise } from '@/misc/promise-tracker.js';
@@ -201,7 +203,7 @@ type Option = {
 	apMentions?: MinimumUser[] | null;
 	apMentionRawCount?: number | null;
 	apHashtags?: string[] | null;
-	apEmojis?: string[] | null;
+	apEmojis?: Record<string, MiEmoji['id']> | null;
 	uri?: string | null;
 	url?: string | null;
 	replyFormerId?: MiNote['id'] | null;
@@ -294,6 +296,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private activeUsersChart: ActiveUsersChart,
 		private instanceChart: InstanceChart,
 		private utilityService: UtilityService,
+		private customEmojiService: CustomEmojiService,
 		private userBlockingService: UserBlockingService,
 		private cacheService: CacheService,
 		private queryService: QueryService,
@@ -324,7 +327,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		poll: IPoll | null;
 		apMentions?: MinimumUser[] | null;
 		apHashtags?: string[] | null;
-		apEmojis?: string[] | null;
+		apEmojis?: Record<string, MiEmoji['id']> | null;
 	}): Promise<MiNote> {
 		const visibleUsers = data.visibleUserIds.length > 0 ? await this.usersRepository.findBy({
 			id: In(data.visibleUserIds),
@@ -686,13 +689,13 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 			tags = data.apHashtags ?? extractHashtags(combinedTokens);
 
-			emojis = data.apEmojis ?? extractCustomEmojisFromMfm(combinedTokens);
+			emojis = data.apEmojis ?? await this.customEmojiService.resolveEmojiCodes(user.id, extractCustomEmojisFromMfm(combinedTokens));
 
 			mentionedUsers = data.apMentions ?? (await this.extractMentionedUsers(user, combinedTokens));
 		}
 
 		// if the host is media-silenced, custom emojis are not allowed
-		if (this.utilityService.isMediaSilencedHost(this.meta.mediaSilencedHosts, user.host)) emojis = [];
+		if (this.utilityService.isMediaSilencedHost(this.meta.mediaSilencedHosts, user.host)) emojis = {};
 
 		tags = tags.filter(tag => Array.from(tag).length <= 128).splice(0, 32);
 
@@ -798,7 +801,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private async insertNote(user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: string[], mentionedUsers: MinimumUser[]): Promise<{ note: MiNote; waitingParentUris: string[] }> {
+	private async insertNote(user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: Record<string, MiEmoji['id']>, mentionedUsers: MinimumUser[]): Promise<{ note: MiNote; waitingParentUris: string[] }> {
 		const generated = new Set<MiNote['id']>();
 		for (;;) {
 			const inserted = await this.tryInsertNote(await this.genNoteId(data, generated), user, data, tags, emojis, mentionedUsers);
@@ -807,7 +810,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private async tryInsertNote(id: MiNote['id'], user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: string[], mentionedUsers: MinimumUser[]): Promise<{ note: MiNote; waitingParentUris: string[] } | null> {
+	private async tryInsertNote(id: MiNote['id'], user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: Record<string, MiEmoji['id']>, mentionedUsers: MinimumUser[]): Promise<{ note: MiNote; waitingParentUris: string[] } | null> {
 		const replyId = this.parentIdOf(id, data.reply, data.replyFormerId, data.unresolvedReplyUri, data.unlinkableReply);
 		const renoteId = this.parentIdOf(id, data.renote, data.renoteFormerId, data.unresolvedRenoteUri, data.unlinkableRenote);
 
@@ -825,7 +828,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 			hasPoll: data.poll != null,
 			cw: data.cw ?? null,
 			tags: tags.map(tag => normalizeTag(tag)),
-			emojis,
+			emojis: Object.keys(emojis),
+			emojiIds: emojis,
 			userId: user.id,
 			localOnly: data.localOnly!,
 			reactionAcceptance: data.reactionAcceptance ?? null,
@@ -1209,8 +1213,13 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 					if (!isThreadMuted) {
 						nm.push(reply.userId, 'reply');
-						this.globalEventService.publishMainStream(reply.userId, 'reply', noteObj);
-						this.webhookService.enqueueUserWebhook(reply.userId, 'reply', { note: noteObj });
+
+						// noteObj は skipHide で pack されているため、受信者向けに pack し直す
+						const packedForReplyUser = await this.noteEntityService.pack(note, { id: reply.userId }, { detail: true });
+						if (!packedForReplyUser.isHidden) {
+							this.globalEventService.publishMainStream(reply.userId, 'reply', packedForReplyUser);
+							this.webhookService.enqueueUserWebhook(reply.userId, 'reply', { note: packedForReplyUser });
+						}
 					}
 				}
 			}
@@ -1226,8 +1235,12 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 				// Publish event
 				if ((user.id !== data.renote.userId) && data.renote.userHost === null) {
-					this.globalEventService.publishMainStream(data.renote.userId, 'renote', noteObj);
-					this.webhookService.enqueueUserWebhook(data.renote.userId, 'renote', { note: noteObj });
+					// noteObj は skipHide で pack されているため、受信者向けに pack し直す
+					const packedForRenoteUser = await this.noteEntityService.pack(note, { id: data.renote.userId }, { detail: true });
+					if (!packedForRenoteUser.isHidden) {
+						this.globalEventService.publishMainStream(data.renote.userId, 'renote', packedForRenoteUser);
+						this.webhookService.enqueueUserWebhook(data.renote.userId, 'renote', { note: packedForRenoteUser });
+					}
 				}
 			}
 

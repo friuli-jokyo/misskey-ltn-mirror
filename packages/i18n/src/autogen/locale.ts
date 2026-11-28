@@ -101,9 +101,13 @@ export interface Locale extends ILocale {
      */
     "anonymouslySendToUser": ParameterizedString<"user">;
     /**
-     * サーキュレーションによるプロモート
+     * サーキュレーション
      */
-    "promotedBecauseOfCirculation": string;
+    "circulation": string;
+    /**
+     * {user}によるプロモート
+     */
+    "promotedBecauseOf": ParameterizedString<"user">;
     /**
      * ノートはありません
      */
@@ -941,6 +945,10 @@ export interface Locale extends ILocale {
      */
     "version": string;
     /**
+     * 新しい版を作成
+     */
+    "newVersion": string;
+    /**
      * メタデータ
      */
     "metadata": string;
@@ -1488,6 +1496,10 @@ export interface Locale extends ILocale {
      * このフォルダは空でないため、削除できません。
      */
     "hasChildFilesOrFolders": string;
+    /**
+     * このフォルダは既定アップロード先に指定されています。削除すると、既定アップロード先は解除され、ファイルはルートにアップロードされます。
+     */
+    "uploadFolderDeletionConfirm": string;
     /**
      * URLをコピー
      */
@@ -4177,6 +4189,10 @@ export interface Locale extends ILocale {
      */
     "cannotUploadBecauseUnallowedFileType": string;
     /**
+     * アップロード先のフォルダが見つかりません。既定アップロード先の設定を確認してください。
+     */
+    "cannotUploadBecauseNoSuchFolder": string;
+    /**
      * ベータ
      */
     "beta": string;
@@ -6418,6 +6434,14 @@ export interface Locale extends ILocale {
          * 環境によっては有効化できない場合があります。
          */
         "settingsPersistence_description2": string;
+        /**
+         * URLプレビューの埋め込みプレイヤーを自動再生
+         */
+        "autoplayEmbededPlayerOfUrlPreview": string;
+        /**
+         * URLプレビューを自動展開
+         */
+        "expandUrlPreviewAutomatically": string;
         "_chat": {
             /**
              * 送信者の名前を表示
@@ -8538,6 +8562,38 @@ export interface Locale extends ILocale {
              * ウォーターマーク機能の使用可否
              */
             "watermarkAvailable": string;
+            /**
+             * エクスプレッションパックの作成
+             */
+            "canCreateExpressionPack": string;
+            /**
+             * エクスプレッションパックの下書きの作成可能数
+             */
+            "expressionPackDraftLimit": string;
+            /**
+             * エクスプレッションパックの版内の絵文字の最大数
+             */
+            "emojiEachExpressionPackVersionsLimit": string;
+            /**
+             * エクスプレッションパックのレビュー
+             */
+            "canReviewExpressionPack": string;
+            /**
+             * エクスプレッションパックのノミネート
+             */
+            "canNominateExpressionPack": string;
+            /**
+             * エクスプレッションパックへのリクエスト
+             */
+            "canRequestExpressionPack": string;
+            /**
+             * エクスプレッションパックへのリクエストの同時作成可能数
+             */
+            "expressionPackRequestLimit": string;
+            /**
+             * リクエストレギュレーションの作成
+             */
+            "canCreateExpressionPackRequestRegulation": string;
         };
         "_condition": {
             /**
@@ -8616,6 +8672,14 @@ export interface Locale extends ILocale {
              * 投稿数が～以上
              */
             "notesMoreThanOrEq": string;
+            /**
+             * レビューの κ 係数が～以上
+             */
+            "expressionReviewKappaMoreThanOrEq": string;
+            /**
+             * レビュー数が～以上
+             */
+            "expressionReviewCountMoreThanOrEq": string;
             /**
              * ～かつ～
              */
@@ -11347,6 +11411,14 @@ export interface Locale extends ILocale {
              */
             "exportCompleted": string;
             /**
+             * エクスプレッションパックのレビュー
+             */
+            "expressionReview": string;
+            /**
+             * エクスプレッションパックへのリクエスト
+             */
+            "expressionRequest": string;
+            /**
              * ログイン
              */
             "login": string;
@@ -12918,6 +12990,10 @@ export interface Locale extends ILocale {
          * 投稿日時to
          */
         "postTo": string;
+        /**
+         * {range}を検索中
+         */
+        "searchingRange": ParameterizedString<"range">;
     };
     "_serverSetupWizard": {
         /**
@@ -13150,6 +13226,222 @@ export interface Locale extends ILocale {
          * 一部の拡張機能はクライアントの動作に干渉しパフォーマンスに影響を及ぼすことがあります。ブラウザの拡張機能を無効にして改善するか確認してください。
          */
         "makeSureDisabledAddons_description": string;
+    };
+    "_contract": {
+        /**
+         * コントラクト
+         */
+        "title": string;
+        /**
+         * このコントラクトに同意しますか？
+         */
+        "agreeConfirm": string;
+        /**
+         * 同意済み
+         */
+        "agreed": string;
+        /**
+         * この版のロール
+         */
+        "roleOfVersion": string;
+    };
+    "_expressionPack": {
+        /**
+         * エクスプレッションパック
+         */
+        "title": string;
+        /**
+         * 第{number}版
+         */
+        "version": ParameterizedString<"number">;
+        /**
+         * レビュー
+         */
+        "review": string;
+        /**
+         * 適合
+         */
+        "compliant": string;
+        /**
+         * 不適合
+         */
+        "nonCompliant": string;
+        /**
+         * {n}個の絵文字
+         */
+        "emojisCount": ParameterizedString<"n">;
+        /**
+         * コメント
+         */
+        "comment": string;
+        /**
+         * リクエスト
+         */
+        "request": string;
+        /**
+         * チェックリスト
+         */
+        "checklist": string;
+        /**
+         * レギュレーション
+         */
+        "regulation": string;
+        /**
+         * ノミネートに必要なハートの数
+         */
+        "requiredHeartCount": string;
+        /**
+         * 猶予期間
+         */
+        "qualifyPeriod": string;
+        /**
+         * ハートを送ります。
+         */
+        "sendsHeart": string;
+        /**
+         * プラチナハートを送ります。
+         */
+        "sendsPlatinumHeart": string;
+        /**
+         * 指摘を送ります。
+         */
+        "sendsProblem": string;
+        /**
+         * 差し戻す
+         */
+        "revoke": string;
+        /**
+         * {pack} に載っているエクスプレッションです。名前はパックでの code、カテゴリはパックそのものです。
+         */
+        "inUserPack": ParameterizedString<"pack">;
+        /**
+         * パックの現在の版に載っていないため、名前・タグ・ライセンスは変更できません。
+         */
+        "notInCurrentVersion": string;
+        /**
+         * 差し戻し済み
+         */
+        "revoked": string;
+        /**
+         * 「{x}」を削除しますか？このエクスプレッションを含むパックの版は差し戻され、画像も削除されます。
+         */
+        "deleteInUserPackConfirm": ParameterizedString<"x">;
+        "_status": {
+            /**
+             * WIP
+             */
+            "wip": string;
+            /**
+             * Pending
+             */
+            "pending": string;
+            /**
+             * Qualified
+             */
+            "qualified": string;
+            /**
+             * Approved
+             */
+            "approved": string;
+            /**
+             * Alumni
+             */
+            "alumni": string;
+            /**
+             * Graveyard
+             */
+            "graveyard": string;
+        };
+        "_events": {
+            /**
+             * {user} が新しい版を作成しました。これに伴い、{status} になります。
+             */
+            "created": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が新しい版に置き換えました。これに伴い、{status} になります。
+             */
+            "replaced": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が審査を依頼しました。これに伴い、{status} になります。
+             */
+            "submitted": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が審査の依頼を取り消しました。これに伴い、{status} に戻ります。
+             */
+            "unsubmitted": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がハートを付けました。
+             */
+            "hearted": ParameterizedString<"user">;
+            /**
+             * {user} が指摘しました。
+             */
+            "issued": ParameterizedString<"user">;
+            /**
+             * {user} がプラチナハートを付けました。これに伴い、{status} になります。
+             */
+            "platinumHearted": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が指摘しました。これに伴い、ハートはリセットされます。
+             */
+            "heartsResetByReview": ParameterizedString<"user">;
+            /**
+             * {user} がレギュレーションを改訂しました。これに伴い、ハートはリセットされます。
+             */
+            "heartsResetByRegulation": ParameterizedString<"user">;
+            /**
+             * {user} が指摘しました。これに伴い、ハートはリセットされ、{status} に戻ります。
+             */
+            "disqualified": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がチェックリストを改訂しました。これに伴い、ハートはリセットされます。
+             */
+            "revertedByChecklist": ParameterizedString<"user">;
+            /**
+             * {user} がチェックリストを改訂しました。これに伴い、ハートはリセットされ、{status} に戻ります。
+             */
+            "revertedByChecklistToStatus": ParameterizedString<"user" | "status">;
+            /**
+             * 猶予期間が過ぎました。これに伴い、{status} になります。
+             */
+            "approvedByPeriod": ParameterizedString<"status">;
+            /**
+             * {user} がリクエストを完了しました。これに伴い、{status} になります。
+             */
+            "approvedByOwner": ParameterizedString<"user" | "status">;
+            /**
+             * 期限が過ぎました。これに伴い、{status} になります。
+             */
+            "graveyardedByPeriod": ParameterizedString<"status">;
+            /**
+             * 持ち主のアカウントが削除されました。これに伴い、{status} になります。
+             */
+            "graveyardedByAccountDeletion": ParameterizedString<"status">;
+            /**
+             * {user} が {emoji} を差し戻しました。これに伴い、{status} になります。
+             */
+            "graveyardedByRevoke": ParameterizedString<"user" | "emoji" | "status">;
+            /**
+             * {user} がこの版を取り下げました。これに伴い、{status} になります。
+             */
+            "withdrawnByModerator": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がこの版を {status} にしました。
+             */
+            "statusChanged": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がリクエストを取り下げました。これに伴い、{status} になります。
+             */
+            "withdrawnByRequester": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がリクエストを編集しました。
+             */
+            "updated": ParameterizedString<"user">;
+            /**
+             * {user} がリクエストを拒否しました。これに伴い、{status} になります。
+             */
+            "rejected": ParameterizedString<"user" | "status">;
+        };
     };
     "_clip": {
         /**

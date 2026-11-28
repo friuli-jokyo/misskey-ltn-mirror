@@ -23,6 +23,8 @@ import { QueryService } from '@/core/QueryService.js';
 import { QueueService } from '@/core/QueueService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
+import { ExpressionPackService } from '@/core/ExpressionPackService.js';
+import { ExpressionReviewService } from '@/core/ExpressionReviewService.js';
 import { nextPrefix, ordinalToPrefix, prefixesAscending } from '@/misc/partition.js';
 import { deleteNotesWithDependents } from '@/misc/note-dependents.js';
 import { deleteAfterRekey } from '@/misc/join-pending-children.js';
@@ -67,6 +69,8 @@ export class DeleteAccountProcessorService {
 		private queueService: QueueService,
 		private apRendererService: ApRendererService,
 		private userEntityService: UserEntityService,
+		private expressionPackService: ExpressionPackService,
+		private expressionReviewService: ExpressionReviewService,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('delete-account');
 	}
@@ -228,6 +232,11 @@ export class DeleteAccountProcessorService {
 	}
 
 	@bindThis
+	private async deleteRoleAssignmentsOf(user: { id: MiUser['id'] }): Promise<void> {
+		await this.db.query('DELETE FROM "role_assignment" WHERE "userId" = $1 AND "roleId" NOT IN (SELECT "roleId" FROM "contract_version")', [user.id]);
+	}
+
+	@bindThis
 	private async deleteRemainsOf(user: { id: MiUser['id'] }, floorKey: string | undefined): Promise<void> {
 		this.globalEventService.publishInternalEvent('userChangeDeletedState', { id: user.id, isDeleted: true });
 		await this.deleteReactionsOf(user);
@@ -247,6 +256,8 @@ export class DeleteAccountProcessorService {
 
 		await this.usersRepository.update({ id: user.id, isDeleted: false }, { isDeleted: true });
 		this.globalEventService.publishInternalEvent('userChangeDeletedState', { id: user.id, isDeleted: true });
+
+		await this.expressionReviewService.graveyardAllOf(user.id);
 
 		if (this.userEntityService.isLocalUser(user)) {
 			await this.deliverDeleteOf(user);
@@ -279,6 +290,7 @@ export class DeleteAccountProcessorService {
 			if (user.host == null) {
 				await this.queueService.createPurgeAccountJob(user);
 			} else {
+				await this.deleteRoleAssignmentsOf(user);
 				await this.usersRepository.delete({ id: user.id, isDeleted: true });
 				await this.deleteRemainsOf(user, ordinalToPrefix(0));
 			}
@@ -306,6 +318,8 @@ export class DeleteAccountProcessorService {
 		}
 
 		if (user != null) {
+			await this.expressionPackService.deleteUserDataOf(user.id);
+			await this.expressionReviewService.graveyardAllOf(user.id);
 			await this.deleteNotesOf(user, await this.queryService.noteFloorOf(user));
 			await this.deleteFilesOf(user);
 			await this.deletePagesOf(user);
@@ -313,6 +327,7 @@ export class DeleteAccountProcessorService {
 			await this.deleteNotesSentAnonymouslyTo(user);
 			await this.deleteNotesOf(user, await this.queryService.noteFloorOf(user));
 
+			await this.deleteRoleAssignmentsOf(user);
 			await this.usersRepository.delete({ id: user.id, isDeleted: true });
 		}
 

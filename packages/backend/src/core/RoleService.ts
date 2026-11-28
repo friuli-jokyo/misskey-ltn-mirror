@@ -15,6 +15,7 @@ import type {
 	RoleAssignmentsRepository,
 	RolesRepository,
 	UsersRepository,
+	ExpressionReviewerRecordsRepository,
 } from '@/models/_.js';
 import { MemoryKVCache, MemorySingleCache } from '@/misc/cache.js';
 import type { MiUser } from '@/models/User.js';
@@ -23,6 +24,8 @@ import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
 import { CacheService } from '@/core/CacheService.js';
 import type { RoleCondFormulaValue } from '@/models/Role.js';
+import type { MiExpressionReviewerRecord } from '@/models/ExpressionReview.js';
+import { reviewKappa } from '@/misc/review-kappa.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import type { GlobalEvents } from '@/core/GlobalEventService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
@@ -79,6 +82,14 @@ export type RolePolicies = {
 	noteDraftLimit: number;
 	scheduledNoteLimit: number;
 	watermarkAvailable: boolean;
+	canCreateExpressionPack: boolean;
+	expressionPackDraftLimit: number;
+	emojiEachExpressionPackVersionsLimit: number;
+	canReviewExpressionPack: boolean;
+	canNominateExpressionPack: boolean;
+	canRequestExpressionPack: boolean;
+	expressionPackRequestLimit: number;
+	canCreateExpressionPackRequestRegulation: boolean;
 };
 
 export const DEFAULT_POLICIES: RolePolicies = {
@@ -130,6 +141,14 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	noteDraftLimit: 10,
 	scheduledNoteLimit: 1,
 	watermarkAvailable: true,
+	canCreateExpressionPack: false,
+	expressionPackDraftLimit: 0,
+	emojiEachExpressionPackVersionsLimit: 0,
+	canReviewExpressionPack: false,
+	canNominateExpressionPack: false,
+	canRequestExpressionPack: false,
+	expressionPackRequestLimit: 0,
+	canCreateExpressionPackRequestRegulation: false,
 };
 
 @Injectable()
@@ -158,6 +177,9 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
+
+		@Inject(DI.expressionReviewerRecordsRepository)
+		private expressionReviewerRecordsRepository: ExpressionReviewerRecordsRepository,
 
 		@Inject(DI.rolesRepository)
 		private rolesRepository: RolesRepository,
@@ -248,20 +270,20 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 	}
 
 	@bindThis
-	private evalCond(user: MiUser, userProfile: MiUserProfile, roles: MiRole[], value: RoleCondFormulaValue): boolean {
+	private evalCond(user: MiUser, userProfile: MiUserProfile, roles: MiRole[], value: RoleCondFormulaValue, reviewerRecord: MiExpressionReviewerRecord | null = null): boolean {
 		try {
 			switch (value.type) {
 				// ～かつ～
 				case 'and': {
-					return value.values.every(v => this.evalCond(user, userProfile, roles, v));
+					return value.values.every(v => this.evalCond(user, userProfile, roles, v, reviewerRecord));
 				}
 				// ～または～
 				case 'or': {
-					return value.values.some(v => this.evalCond(user, userProfile, roles, v));
+					return value.values.some(v => this.evalCond(user, userProfile, roles, v, reviewerRecord));
 				}
 				// ～ではない
 				case 'not': {
-					return !this.evalCond(user, userProfile, roles, value.value);
+					return !this.evalCond(user, userProfile, roles, value.value, reviewerRecord);
 				}
 				// マニュアルロールがアサインされている
 				case 'roleAssignedTo': {
@@ -319,6 +341,12 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 				// フォロワー数が指定値以上
 				case 'followersMoreThanOrEq': {
 					return user.followersCount >= value.value;
+				}
+				case 'expressionReviewKappaMoreThanOrEq': {
+					return reviewKappa(reviewerRecord?.history ?? '', value.alpha) >= value.value;
+				}
+				case 'expressionReviewCountMoreThanOrEq': {
+					return (reviewerRecord?.count ?? 0) >= value.value;
 				}
 				// フォロー数が指定値以下
 				case 'followingLessThanOrEq': {
@@ -401,6 +429,30 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 				return query.andWhere(`user.notesCount <= :${id}`, { [id]: formula.value });
 			case 'notesMoreThanOrEq':
 				return query.andWhere(`user.notesCount >= :${id}`, { [id]: formula.value });
+			case 'expressionReviewKappaMoreThanOrEq':
+				return query.andWhere(`EXISTS (
+					SELECT 1 FROM "expression_reviewer_record" "r",
+					LATERAL (
+						SELECT
+							coalesce(sum("w") FILTER (WHERE "c" = 'a'), 0) AS "a",
+							coalesce(sum("w") FILTER (WHERE "c" = 'b'), 0) AS "b",
+							coalesce(sum("w") FILTER (WHERE "c" = 'c'), 0) AS "c",
+							coalesce(sum("w") FILTER (WHERE "c" = 'd'), 0) AS "d"
+						FROM (
+							SELECT substr("r"."history", "i", 1) AS "c", CAST(:${id}Alpha AS double precision) * power(1 - CAST(:${id}Alpha AS double precision), "i" - 1) AS "w"
+							FROM generate_series(1, length("r"."history")) AS "i"
+						) AS "s"
+					) AS "cells",
+					LATERAL (SELECT "a" + "b" + "c" + "d" AS "t") AS "total",
+					LATERAL (
+						SELECT
+							CASE WHEN "t" = 0 THEN 0 ELSE ("a" + "d") / "t" END AS "po",
+							CASE WHEN "t" = 0 THEN 1 ELSE (("c" + "d") / "t") * (("b" + "d") / "t") + (1 - ("c" + "d") / "t") * (1 - ("b" + "d") / "t") END AS "pe"
+					) AS "p"
+					WHERE "r"."userId" = user.id AND (CASE WHEN "pe" >= 1 THEN 0 ELSE ("po" - "pe") / (1 - "pe") END) >= CAST(:${id}Value AS double precision)
+				)`, { [`${id}Alpha`]: formula.alpha, [`${id}Value`]: formula.value });
+			case 'expressionReviewCountMoreThanOrEq':
+				return query.andWhere(`EXISTS (SELECT 1 FROM "expression_reviewer_record" "r" WHERE "r"."userId" = user.id AND "r"."count" >= :${id})`, { [id]: formula.value });
 		}
 	}
 
@@ -524,7 +576,8 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 		const assignedRoles = roles.filter(r => assigns.map(x => x.roleId).includes(r.id));
 		const user = roles.some(r => r.target === 'conditional') ? await this.cacheService.findUserById(userId) : null;
 		const userProfile = roles.some(r => r.target === 'conditional' && this.hasSpecificCondFormula(r.condFormula, 'isEmailVerified', 'isTwoFactorEnabled', 'isPasswordLessLoginEnabled')) && await this.cacheService.userProfileCache.get(userId) || null;
-		const matchedCondRoles = roles.filter(r => r.target === 'conditional' && this.evalCond(user!, userProfile!, assignedRoles, r.condFormula));
+		const reviewerRecord = roles.some(r => r.target === 'conditional' && this.hasSpecificCondFormula(r.condFormula, 'expressionReviewKappaMoreThanOrEq', 'expressionReviewCountMoreThanOrEq')) ? await this.expressionReviewerRecordsRepository.findOneBy({ userId }) : null;
+		const matchedCondRoles = roles.filter(r => r.target === 'conditional' && this.evalCond(user!, userProfile!, assignedRoles, r.condFormula, reviewerRecord));
 		return [...assignedRoles, ...matchedCondRoles];
 	}
 
@@ -544,7 +597,8 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 		if (badgeCondRoles.length > 0) {
 			const user = roles.some(r => r.target === 'conditional') ? await this.cacheService.findUserById(userId) : null;
 			const userProfile = roles.some(r => r.target === 'conditional' && this.hasSpecificCondFormula(r.condFormula, 'isEmailVerified', 'isTwoFactorEnabled', 'isPasswordLessLoginEnabled')) && await this.cacheService.userProfileCache.get(userId) || null;
-			const matchedBadgeCondRoles = badgeCondRoles.filter(r => this.evalCond(user!, userProfile!, assignedRoles, r.condFormula));
+			const reviewerRecord = badgeCondRoles.some(r => this.hasSpecificCondFormula(r.condFormula, 'expressionReviewKappaMoreThanOrEq', 'expressionReviewCountMoreThanOrEq')) ? await this.expressionReviewerRecordsRepository.findOneBy({ userId }) : null;
+			const matchedBadgeCondRoles = badgeCondRoles.filter(r => this.evalCond(user!, userProfile!, assignedRoles, r.condFormula, reviewerRecord));
 			return [...assignedBadgeRoles, ...matchedBadgeCondRoles];
 		} else {
 			return assignedBadgeRoles;
@@ -633,6 +687,14 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			noteDraftLimit: calc('noteDraftLimit', vs => Math.max(...vs)),
 			scheduledNoteLimit: calc('scheduledNoteLimit', vs => Math.max(...vs)),
 			watermarkAvailable: calc('watermarkAvailable', vs => vs.some(v => v === true)),
+			canCreateExpressionPack: calc('canCreateExpressionPack', vs => vs.some(v => v === true)),
+			expressionPackDraftLimit: calc('expressionPackDraftLimit', vs => Math.max(...vs)),
+			emojiEachExpressionPackVersionsLimit: calc('emojiEachExpressionPackVersionsLimit', vs => Math.max(...vs)),
+			canReviewExpressionPack: calc('canReviewExpressionPack', vs => vs.some(v => v === true)),
+			canNominateExpressionPack: calc('canNominateExpressionPack', vs => vs.some(v => v === true)),
+			canRequestExpressionPack: calc('canRequestExpressionPack', vs => vs.some(v => v === true)),
+			expressionPackRequestLimit: calc('expressionPackRequestLimit', vs => Math.max(...vs)),
+			canCreateExpressionPackRequestRegulation: calc('canCreateExpressionPackRequestRegulation', vs => vs.some(v => v === true)),
 		};
 	}
 

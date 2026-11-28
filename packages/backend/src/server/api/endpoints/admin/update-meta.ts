@@ -229,6 +229,9 @@ export const paramDef = {
 		remoteNotesCleaningExpiryDaysForEachNotes: { type: 'number' },
 		remoteNotesCleaningMaxProcessingDurationInMinutes: { type: 'number' },
 		showRoleBadgesOfRemoteUsers: { type: 'boolean' },
+		expressionRequiredHeartCount: { type: 'integer', minimum: 0 },
+		expressionQualifyPeriodHours: { type: 'integer', minimum: 0 },
+		expressionGraveyardPeriodDays: { type: 'integer', minimum: 0 },
 	},
 	required: [],
 } as const;
@@ -795,6 +798,18 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (ps.showRoleBadgesOfRemoteUsers !== undefined) {
 				set.showRoleBadgesOfRemoteUsers = ps.showRoleBadgesOfRemoteUsers;
+			}
+
+			if (ps.expressionRequiredHeartCount !== undefined) {
+				set.expressionRequiredHeartCount = ps.expressionRequiredHeartCount;
+			}
+
+			if (ps.expressionQualifyPeriodHours !== undefined) {
+				set.expressionQualifyPeriodHours = ps.expressionQualifyPeriodHours;
+			}
+
+			if (ps.expressionGraveyardPeriodDays !== undefined) {
+				set.expressionGraveyardPeriodDays = ps.expressionGraveyardPeriodDays;
 			}
 
 			const before = await this.metaService.fetch(true);

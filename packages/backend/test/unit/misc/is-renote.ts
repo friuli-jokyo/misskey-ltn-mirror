@@ -36,6 +36,7 @@ const base: MiNote = {
 	mentionedRemoteUsers: '',
 	reactionAndUserPairCache: [],
 	emojis: [],
+	emojiIds: null,
 	tags: [],
 	hasPoll: false,
 	channelId: null,

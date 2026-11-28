@@ -67,7 +67,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:text="appearNote.text"
 							:author="appearNote.user"
 							:nyaize="'respect'"
-							:emojiUrls="appearNote.emojis"
+							:emojiUrls="appearNote.emojis" :emojiIds="appearNote.emojiIds"
 							:enableEmojiMenu="!true"
 							:enableEmojiMenuReaction="true"
 						/>

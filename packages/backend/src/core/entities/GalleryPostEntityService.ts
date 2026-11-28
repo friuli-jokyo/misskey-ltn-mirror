@@ -15,6 +15,7 @@ import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
 import { UserEntityService } from './UserEntityService.js';
 import { DriveFileEntityService } from './DriveFileEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class GalleryPostEntityService {
@@ -28,6 +29,7 @@ export class GalleryPostEntityService {
 		private userEntityService: UserEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -50,6 +52,8 @@ export class GalleryPostEntityService {
 			user: hint?.packedUser ?? this.userEntityService.pack(post.user ?? post.userId, me),
 			title: post.title,
 			description: post.description,
+			emojis: this.customEmojiService.packEmojiIds(post.emojiIds),
+			emojiIds: post.emojiIds ?? undefined,
 			fileIds: post.fileIds,
 			// TODO: packMany causes N+1 queries
 			files: this.driveFileEntityService.packManyByIds(post.fileIds),

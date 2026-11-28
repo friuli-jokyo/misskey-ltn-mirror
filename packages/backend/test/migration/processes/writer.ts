@@ -179,7 +179,7 @@ try {
 
 	const remoteCreate = async (user: MiUser, createdAt: number, extra: CreateData): Promise<MiNote> => {
 		const uri = extra.uri ?? `https://${user.host}/notes/${token(16)}`;
-		return await noteCreateService.create(user, { createdAt: new Date(createdAt), visibility: 'public', uri, url: uri, apMentions: [], apHashtags: [], apEmojis: [], ...extra });
+		return await noteCreateService.create(user, { createdAt: new Date(createdAt), visibility: 'public', uri, url: uri, apMentions: [], apHashtags: [], apEmojis: {}, ...extra });
 	};
 
 	const ops: Record<string, (args: Args) => Promise<unknown>> = {

@@ -15,124 +15,54 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<hr>
 
 		<SearchMarker :keywords="['ui', 'root', 'page']">
-			<MkPreferenceContainer k="deck.useSimpleUiForNonRootPages">
-				<MkSwitch v-model="useSimpleUiForNonRootPages">
-					<template #label><SearchLabel>{{ i18n.ts._deck.useSimpleUiForNonRootPages }}</SearchLabel></template>
-				</MkSwitch>
-			</MkPreferenceContainer>
+			<XDeckUseSimpleUiForNonRootPages/>
 		</SearchMarker>
 
 		<SearchMarker :keywords="['default', 'navigation', 'behaviour', 'window']">
-			<MkPreferenceContainer k="deck.navWindow">
-				<MkSwitch v-model="navWindow">
-					<template #label><SearchLabel>{{ i18n.ts.defaultNavigationBehaviour }}</SearchLabel>: {{ i18n.ts.openInWindow }}</template>
-				</MkSwitch>
-			</MkPreferenceContainer>
+			<XDeckNavWindow/>
 		</SearchMarker>
 
 		<SearchMarker :keywords="['always', 'show', 'main', 'column']">
-			<MkPreferenceContainer k="deck.alwaysShowMainColumn">
-				<MkSwitch v-model="alwaysShowMainColumn">
-					<template #label><SearchLabel>{{ i18n.ts._deck.alwaysShowMainColumn }}</SearchLabel></template>
-				</MkSwitch>
-			</MkPreferenceContainer>
+			<XDeckAlwaysShowMainColumn/>
 		</SearchMarker>
 
 		<SearchMarker :keywords="['column', 'align']">
-			<MkPreferenceContainer k="deck.columnAlign">
-				<MkRadios
-					v-model="columnAlign"
-					:options="[
-						{ value: 'left', label: i18n.ts.left },
-						{ value: 'center', label: i18n.ts.center },
-					]"
-				>
-					<template #label><SearchLabel>{{ i18n.ts._deck.columnAlign }}</SearchLabel></template>
-				</MkRadios>
-			</MkPreferenceContainer>
+			<XDeckColumnAlign/>
 		</SearchMarker>
 
 		<SearchMarker :keywords="['menu', 'position']">
-			<MkPreferenceContainer k="deck.menuPosition">
-				<MkRadios
-					v-model="menuPosition"
-					:options="[
-						{ value: 'right', label: i18n.ts.right },
-						{ value: 'bottom', label: i18n.ts.bottom },
-					]"
-				>
-					<template #label><SearchLabel>{{ i18n.ts._deck.deckMenuPosition }}</SearchLabel></template>
-				</MkRadios>
-			</MkPreferenceContainer>
+			<XDeckMenuPosition/>
 		</SearchMarker>
 
 		<SearchMarker :keywords="['navbar', 'position']">
-			<MkPreferenceContainer k="deck.navbarPosition">
-				<MkRadios
-					v-model="navbarPosition"
-					:options="[
-						{ value: 'left', label: i18n.ts.left },
-						{ value: 'top', label: i18n.ts.top },
-						{ value: 'bottom', label: i18n.ts.bottom },
-					]"
-				>
-					<template #label><SearchLabel>{{ i18n.ts._deck.navbarPosition }}</SearchLabel></template>
-				</MkRadios>
-			</MkPreferenceContainer>
+			<XDeckNavbarPosition/>
 		</SearchMarker>
 
 		<SearchMarker :keywords="['column', 'gap', 'margin']">
-			<MkPreferenceContainer k="deck.columnGap">
-				<MkRange v-model="columnGap" :min="3" :max="100" :step="1" :continuousUpdate="true">
-					<template #label><SearchLabel>{{ i18n.ts._deck.columnGap }}</SearchLabel></template>
-				</MkRange>
-			</MkPreferenceContainer>
+			<XDeckColumnGap/>
 		</SearchMarker>
 
 		<SearchMarker :keywords="['wallpaper']">
-			<MkPreferenceContainer k="deck.wallpaper">
-				<MkButton v-if="wallpaper == null" @click="setWallpaper"><SearchLabel>{{ i18n.ts.setWallpaper }}</SearchLabel></MkButton>
-				<MkButton v-else @click="wallpaper = null">{{ i18n.ts.removeWallpaper }}</MkButton>
-			</MkPreferenceContainer>
+			<XDeckWallpaper/>
 		</SearchMarker>
 	</div>
 </SearchMarker>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import MkSwitch from '@/components/MkSwitch.vue';
-import MkRadios from '@/components/MkRadios.vue';
-import MkRange from '@/components/MkRange.vue';
-import MkButton from '@/components/MkButton.vue';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { prefer } from '@/preferences.js';
-import MkPreferenceContainer from '@/components/MkPreferenceContainer.vue';
-import { selectFile } from '@/utility/drive.js';
-import { suggestReload } from '@/utility/reload-suggest.js';
-
-const navWindow = prefer.model('deck.navWindow');
-const useSimpleUiForNonRootPages = prefer.model('deck.useSimpleUiForNonRootPages');
-const alwaysShowMainColumn = prefer.model('deck.alwaysShowMainColumn');
-const columnAlign = prefer.model('deck.columnAlign');
-const columnGap = prefer.model('deck.columnGap');
-const menuPosition = prefer.model('deck.menuPosition');
-const navbarPosition = prefer.model('deck.navbarPosition');
-const wallpaper = prefer.model('deck.wallpaper');
-
-watch(wallpaper, () => {
-	suggestReload();
-});
-
-function setWallpaper(ev: PointerEvent) {
-	selectFile({
-		anchorElement: ev.currentTarget ?? ev.target,
-		multiple: false,
-	}).then(file => {
-		wallpaper.value = file.url;
-	});
-}
+import XDeckUseSimpleUiForNonRootPages from '@/preferences/controls/deck.useSimpleUiForNonRootPages.vue';
+import XDeckNavWindow from '@/preferences/controls/deck.navWindow.vue';
+import XDeckAlwaysShowMainColumn from '@/preferences/controls/deck.alwaysShowMainColumn.vue';
+import XDeckColumnAlign from '@/preferences/controls/deck.columnAlign.vue';
+import XDeckMenuPosition from '@/preferences/controls/deck.menuPosition.vue';
+import XDeckNavbarPosition from '@/preferences/controls/deck.navbarPosition.vue';
+import XDeckColumnGap from '@/preferences/controls/deck.columnGap.vue';
+import XDeckWallpaper from '@/preferences/controls/deck.wallpaper.vue';
 
 const profilesSyncEnabled = ref(prefer.isSyncEnabled('deck.profiles'));
 

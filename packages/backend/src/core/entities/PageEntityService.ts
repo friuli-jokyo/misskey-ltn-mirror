@@ -16,6 +16,7 @@ import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
 import { UserEntityService } from './UserEntityService.js';
 import { DriveFileEntityService } from './DriveFileEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class PageEntityService {
@@ -32,6 +33,7 @@ export class PageEntityService {
 		private userEntityService: UserEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -99,6 +101,8 @@ export class PageEntityService {
 			title: page.title,
 			name: page.name,
 			summary: page.summary,
+			emojis: this.customEmojiService.packEmojiIds(page.emojiIds),
+			emojiIds: page.emojiIds ?? undefined,
 			hideTitleWhenPinned: page.hideTitleWhenPinned,
 			alignCenter: page.alignCenter,
 			font: page.font,

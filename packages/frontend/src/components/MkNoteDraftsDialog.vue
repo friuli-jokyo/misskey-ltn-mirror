@@ -99,7 +99,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									</div>
 								</div>
 								<div :class="$style.draftContent">
-									<Mfm :text="getNoteSummary(draft, { showRenote: false, showReply: false })" :plain="true" :author="draft.user"/>
+									<Mfm :text="getNoteSummary(draft, { showRenote: false, showReply: false })" :plain="true" :author="draft.user" :emojiUrls="draft.emojis" :emojiIds="draft.emojiIds"/>
 								</div>
 								<div :class="$style.draftFooter">
 									<div :class="$style.draftVisibility">

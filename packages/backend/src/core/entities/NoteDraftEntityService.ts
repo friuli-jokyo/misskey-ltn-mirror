@@ -18,6 +18,7 @@ import type { OnModuleInit } from '@nestjs/common';
 import type { UserEntityService } from './UserEntityService.js';
 import type { DriveFileEntityService } from './DriveFileEntityService.js';
 import type { NoteEntityService } from './NoteEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class NoteDraftEntityService implements OnModuleInit {
@@ -35,6 +36,7 @@ export class NoteDraftEntityService implements OnModuleInit {
 
 		@Inject(DI.channelsRepository)
 		private channelsRepository: ChannelsRepository,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -111,6 +113,8 @@ export class NoteDraftEntityService implements OnModuleInit {
 			user: packedUsers?.get(noteDraft.userId) ?? this.userEntityService.pack(noteDraft.user ?? noteDraft.userId, me),
 			text: text,
 			cw: noteDraft.cw,
+			emojis: this.customEmojiService.packEmojiIds(noteDraft.emojiIds),
+			emojiIds: noteDraft.emojiIds ?? undefined,
 			visibility: noteDraft.visibility,
 			localOnly: noteDraft.localOnly,
 			reactionAcceptance: noteDraft.reactionAcceptance,

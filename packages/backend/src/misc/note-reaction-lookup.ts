@@ -55,13 +55,13 @@ export async function findUserNoteReactions(db: DataSource, userId: MiUser['id']
 	});
 	if (plain != null) return plain;
 
-	if (![userId, range.sinceId, range.untilId].every(id => id == null || isPartitionPrefix(prefixOf(id)))) return [];
+	if (!isPartitionPrefix(prefixOf(userId))) return [];
 
 	const nowPrefix = prefixOf(nowId);
 	const ceiling = nextPrefix(nowPrefix) ?? nowPrefix;
 	const floor = prefixOf(userId);
-	const lowest = range.sinceId != null && prefixToOrdinal(prefixOf(range.sinceId)) > prefixToOrdinal(floor) ? prefixOf(range.sinceId) : floor;
-	const highest = range.untilId == null ? nowPrefix : prefixToOrdinal(prefixOf(range.untilId)) < prefixToOrdinal(ceiling) ? prefixOf(range.untilId) : ceiling;
+	const lowest = range.sinceId != null && isPartitionPrefix(prefixOf(range.sinceId)) && prefixToOrdinal(prefixOf(range.sinceId)) > prefixToOrdinal(floor) ? prefixOf(range.sinceId) : floor;
+	const highest = range.untilId == null ? nowPrefix : !isPartitionPrefix(prefixOf(range.untilId)) ? ceiling : prefixToOrdinal(prefixOf(range.untilId)) < prefixToOrdinal(ceiling) ? prefixOf(range.untilId) : ceiling;
 	const order = (a: MiNoteReaction, b: MiNoteReaction) => (a.id < b.id) === range.ascending ? -1 : 1;
 
 	const reactions = await findLocatedUserReactions(db.manager, userId, range);

@@ -85,10 +85,12 @@ const bannerStyle = computed(() => {
 
 <style lang="scss" scoped>
 .eftoefju {
-	display: block;
+	display: flex;
+	flex-flow: column;
 	position: relative;
 	overflow: hidden;
 	width: 100%;
+	height: 100%;
 
 	&:hover {
 		text-decoration: none;
@@ -166,6 +168,7 @@ const bannerStyle = computed(() => {
 
 	> article {
 		padding: 16px;
+		flex: 1;
 
 		> p {
 			margin: 0;

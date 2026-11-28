@@ -51,6 +51,7 @@ import type { AnnouncementService } from '@/core/AnnouncementService.js';
 import type { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { AvatarDecorationService } from '@/core/AvatarDecorationService.js';
 import { ChatService } from '@/core/ChatService.js';
+import type { ExpressionDiscussionService } from '@/core/ExpressionDiscussionService.js';
 import { groupByPrefix } from '@/misc/partition.js';
 import type { OnModuleInit } from '@nestjs/common';
 import type { NoteEntityService } from './NoteEntityService.js';
@@ -101,6 +102,7 @@ export class UserEntityService implements OnModuleInit {
 	private idService: IdService;
 	private avatarDecorationService: AvatarDecorationService;
 	private chatService: ChatService;
+	private expressionDiscussionService: ExpressionDiscussionService;
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -164,6 +166,7 @@ export class UserEntityService implements OnModuleInit {
 		this.idService = this.moduleRef.get('IdService');
 		this.avatarDecorationService = this.moduleRef.get('AvatarDecorationService');
 		this.chatService = this.moduleRef.get('ChatService');
+		this.expressionDiscussionService = this.moduleRef.get('ExpressionDiscussionService');
 	}
 
 	//#region Validators
@@ -505,10 +508,12 @@ export class UserEntityService implements OnModuleInit {
 		const isModerator = isMe && isDetailed ? this.roleService.isModerator(user) : undefined;
 		const isAdmin = isMe && isDetailed ? this.roleService.isAdministrator(user) : undefined;
 		const unreadAnnouncements = isMe && isDetailed ?
-			(await this.announcementService.getUnreadAnnouncements(user)).map((announcement) => ({
+			await Promise.all((await this.announcementService.getUnreadAnnouncements(user)).map(async (announcement) => ({
 				createdAt: this.idService.parse(announcement.id).date.toISOString(),
 				...announcement,
-			})) : null;
+				emojis: await this.customEmojiService.packEmojiIds(announcement.emojiIds),
+				emojiIds: announcement.emojiIds ?? undefined,
+			}))) : null;
 
 		const notificationsInfo = isMe && isDetailed ? await this.getNotificationsInfo(user.id) : null;
 
@@ -541,7 +546,8 @@ export class UserEntityService implements OnModuleInit {
 				faviconUrl: instance.faviconUrl,
 				themeColor: instance.themeColor,
 			} : undefined) : undefined,
-			emojis: this.customEmojiService.populateEmojis(user.emojis, user.host),
+			emojis: this.customEmojiService.populateTextEmojis(user, user.host).then(x => x ?? {}),
+			emojiIds: user.emojiIds ?? undefined,
 			onlineStatus: this.getOnlineStatus(user),
 			// パフォーマンス上の理由で、明示的に設定しない場合はローカルユーザーのみ取得
 			badgeRoles: (this.meta.showRoleBadgesOfRemoteUsers || user.host == null) ? this.roleService.getUserBadgeRoles(user.id).then((rs) => rs
@@ -638,6 +644,7 @@ export class UserEntityService implements OnModuleInit {
 				hasUnreadMentions: false, // 後方互換性のため
 				hasUnreadChatMessages: this.chatService.hasUnreadMessages(user.id),
 				hasUnreadAnnouncement: unreadAnnouncements!.length > 0,
+				hasUnreadExpressionPack: this.expressionDiscussionService.hasUnreadExpressionPack(user.id),
 				unreadAnnouncements,
 				hasUnreadAntenna: this.getHasUnreadAntenna(user.id),
 				hasUnreadChannel: false, // 後方互換性のため
@@ -717,16 +724,17 @@ export class UserEntityService implements OnModuleInit {
 		let userMemos: Map<MiUser['id'], string | null> = new Map();
 		let pinNotes: Map<MiUser['id'], MiUserNotePining[]> = new Map();
 
-		if (options?.schema !== 'UserLite') {
+		const schema = (options?.schema ?? 'UserLite') as S;
+		if (schema !== 'UserLite') {
 			profilesMap = await this.userProfilesRepository.findBy({ userId: In(_userIds) })
 				.then(profiles => new Map(profiles.map(p => [p.userId, p])));
 
 			const meId = me ? me.id : null;
 			if (meId) {
-				userMemos = await this.userMemosRepository.findBy({ userId: meId })
-					.then(memos => new Map(memos.map(memo => [memo.targetUserId, memo.memo])));
-
 				if (_userIds.length > 0) {
+					userMemos = await this.userMemosRepository.findBy({ userId: meId, targetUserId: In(_userIds) })
+						.then(memos => new Map(memos.map(memo => [memo.targetUserId, memo.memo])));
+
 					userRelations = await this.getRelations(meId, _userIds);
 					pinNotes = await this.userNotePiningsRepository.createQueryBuilder('pin')
 						.where('pin.userId IN (:...userIds)', { userIds: _userIds })
@@ -762,6 +770,7 @@ export class UserEntityService implements OnModuleInit {
 				me,
 				{
 					...options,
+					schema,
 					userProfile: profilesMap?.get(u.id),
 					userRelations: userRelations,
 					userMemos: userMemos,

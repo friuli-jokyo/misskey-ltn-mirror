@@ -129,8 +129,8 @@ export function expectation(): ChildExpectation {
 export async function loadGuardedConfig(): Promise<Config> {
 	const expected = expectation();
 	if (process.env.NODE_ENV !== 'production') throw new Error('NODE_ENV must be production');
-	const { compiledConfigFilePath, loadConfig } = await import('@/config.js');
-	if (compiledConfigFilePath !== join(expected.root, 'built', '.config.json')) throw new Error(`config root is ${compiledConfigFilePath}`);
+	const { path: configPath, loadConfig } = await import('@/config.js');
+	if (configPath !== join(expected.root, '.config', 'default.yml')) throw new Error(`config root is ${configPath}`);
 	const config = loadConfig();
 	if (config.db.host !== '127.0.0.1' || config.db.port !== expected.pgPort || !config.db.db.startsWith('misskey_migration_e2e') || config.db.db !== expected.database) {
 		throw new Error(`the database of the config is ${config.db.host}:${config.db.port}/${config.db.db}`);

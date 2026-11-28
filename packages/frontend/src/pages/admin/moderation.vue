@@ -147,6 +147,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</MkFolder>
 				</SearchMarker>
+
+				<SearchMarker :keywords="['expression', 'pack', 'heart', 'grace', 'graveyard']">
+					<MkFolder>
+						<template #icon><SearchIcon><i class="ti ti-mood-happy"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts._expressionPack.title }}</SearchLabel></template>
+
+						<div class="_gaps">
+							<MkInput v-model="expressionRequiredHeartCount" type="number" :min="0">
+								<template #label>{{ i18n.ts._expressionPack.requiredHeartCount }}</template>
+							</MkInput>
+							<MkInput v-model="expressionQualifyPeriodHours" type="number" :min="0">
+								<template #label>{{ i18n.ts._expressionPack.qualifyPeriod }}</template>
+								<template #suffix>{{ i18n.ts._time.hour }}</template>
+							</MkInput>
+							<MkInput v-model="expressionGraveyardPeriodDays" type="number" :min="0">
+								<template #label>{{ i18n.ts.period }}</template>
+								<template #suffix>{{ i18n.ts._time.day }}</template>
+							</MkInput>
+							<MkButton primary @click="save_expressionPack">{{ i18n.ts.save }}</MkButton>
+						</div>
+					</MkFolder>
+				</SearchMarker>
 			</div>
 		</SearchMarker>
 	</div>
@@ -194,6 +216,9 @@ const preservedUsernames = ref(meta.preservedUsernames.join('\n'));
 const blockedHosts = ref(meta.blockedHosts.join('\n'));
 const silencedHosts = ref(meta.silencedHosts?.join('\n') ?? '');
 const mediaSilencedHosts = ref(meta.mediaSilencedHosts.join('\n'));
+const expressionRequiredHeartCount = ref(meta.expressionRequiredHeartCount);
+const expressionQualifyPeriodHours = ref(meta.expressionQualifyPeriodHours);
+const expressionGraveyardPeriodDays = ref(meta.expressionGraveyardPeriodDays);
 
 async function onChange_enableRegistration(value: boolean) {
 	if (value) {
@@ -288,6 +313,16 @@ function save_silencedHosts() {
 function save_mediaSilencedHosts() {
 	os.apiWithDialog('admin/update-meta', {
 		mediaSilencedHosts: mediaSilencedHosts.value.split('\n') || [],
+	}).then(() => {
+		fetchInstance(true);
+	});
+}
+
+function save_expressionPack() {
+	os.apiWithDialog('admin/update-meta', {
+		expressionRequiredHeartCount: expressionRequiredHeartCount.value,
+		expressionQualifyPeriodHours: expressionQualifyPeriodHours.value,
+		expressionGraveyardPeriodDays: expressionGraveyardPeriodDays.value,
 	}).then(() => {
 		fetchInstance(true);
 	});

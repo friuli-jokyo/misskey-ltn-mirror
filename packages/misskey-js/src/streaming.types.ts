@@ -52,6 +52,7 @@ export type Channels = {
 			unreadAntenna: (payload: Antenna) => void;
 			newChatMessage: (payload: ChatMessage) => void;
 			readAllAnnouncements: () => void;
+			readAllExpressionPacks: () => void;
 			myTokenRegenerated: () => void;
 			signin: (payload: Signin) => void;
 			registryUpdated: (payload: {
@@ -371,4 +372,5 @@ export type BroadcastEvents = {
 	emojiUpdated: (payload: EmojiUpdated) => void;
 	emojiDeleted: (payload: EmojiDeleted) => void;
 	announcementCreated: (payload: AnnouncementCreated) => void;
+	expressionPackPending: (payload: { packId: string; versionId: string; userId: string | null }) => void;
 };

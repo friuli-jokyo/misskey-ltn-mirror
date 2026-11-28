@@ -559,6 +559,7 @@ const extension_context_definition = {
 	'_misskey_makeNotesFollowersOnlyBefore': 'misskey:_misskey_makeNotesFollowersOnlyBefore',
 	'_misskey_makeNotesHiddenBefore': 'misskey:_misskey_makeNotesHiddenBefore',
 	'_misskey_license': 'misskey:_misskey_license',
+	'_misskey_code': 'misskey:_misskey_code',
 	'freeText': {
 		'@id': 'misskey:freeText',
 		'@type': 'schema:text',

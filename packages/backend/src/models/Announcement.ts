@@ -12,6 +12,11 @@ export class MiAnnouncement {
 	@PrimaryColumn(id())
 	public id: string;
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Column('timestamp with time zone', {
 		comment: 'The updated date of the Announcement.',
 		nullable: true,

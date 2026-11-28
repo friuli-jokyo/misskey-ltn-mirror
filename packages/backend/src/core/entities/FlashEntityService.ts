@@ -12,6 +12,7 @@ import type { MiFlash } from '@/models/Flash.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
 import { UserEntityService } from './UserEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class FlashEntityService {
@@ -22,6 +23,7 @@ export class FlashEntityService {
 		private flashLikesRepository: FlashLikesRepository,
 		private userEntityService: UserEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -55,6 +57,8 @@ export class FlashEntityService {
 			user: user,
 			title: flash.title,
 			summary: flash.summary,
+			emojis: await this.customEmojiService.packEmojiIds(flash.emojiIds),
+			emojiIds: flash.emojiIds ?? undefined,
 			script: flash.script,
 			visibility: flash.visibility,
 			likedCount: flash.likedCount,

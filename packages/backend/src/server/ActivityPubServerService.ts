@@ -847,10 +847,9 @@ export class ActivityPubServerService {
 				return;
 			}
 
-			const emoji = await this.emojisRepository.findOneBy({
-				host: IsNull(),
-				name: request.params.emoji,
-			});
+			const emoji = request.params.emoji.startsWith('_')
+				? await this.emojisRepository.findOneBy({ host: IsNull(), id: request.params.emoji.slice(1) })
+				: await this.emojisRepository.findOne({ where: { host: IsNull(), name: request.params.emoji }, order: { id: 'DESC' } });
 
 			if (emoji == null || emoji.localOnly) {
 				reply.code(404);
@@ -981,7 +980,7 @@ export class ActivityPubServerService {
 
 			reply.header('Cache-Control', 'public, max-age=180');
 			this.setResponseType(request, reply);
-			return (this.apRendererService.addContext(this.apRendererService.renderFollow(follower, followee)));
+			return (this.apRendererService.addContext(this.apRendererService.renderFollow(follower, followee, this.apRendererService.getLocalFollowRequestActivityId(followRequest))));
 		});
 
 		done();

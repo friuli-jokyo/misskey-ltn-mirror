@@ -3,6 +3,45 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+const emojiUserPackSchema = {
+	type: 'object',
+	description: 'The pack owned by a user that the emoji belongs to. The name, category, aliases and license are the values in this pack.',
+	properties: {
+		id: {
+			type: 'string',
+			optional: false, nullable: false,
+			format: 'id',
+		},
+		name: {
+			type: 'string',
+			optional: false, nullable: false,
+		},
+		userId: {
+			type: 'string',
+			optional: false, nullable: false,
+			format: 'id',
+		},
+		versionId: {
+			type: 'string',
+			optional: false, nullable: false,
+			format: 'id',
+		},
+		versionStatus: {
+			type: 'string',
+			optional: false, nullable: false,
+			enum: ['wip', 'pending', 'qualified', 'approved', 'graveyard'],
+		},
+		isCurrentVersion: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		isRevoked: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+	},
+} as const;
+
 export const packedEmojiSimpleSchema = {
 	type: 'object',
 	properties: {
@@ -118,6 +157,10 @@ export const packedEmojiDetailedSchema = {
 				format: 'id',
 			},
 		},
+		userPack: {
+			...emojiUserPackSchema,
+			optional: true, nullable: true,
+		},
 	},
 } as const;
 
@@ -200,6 +243,10 @@ export const packedEmojiDetailedAdminSchema = {
 					},
 				},
 			},
+		},
+		userPack: {
+			...emojiUserPackSchema,
+			optional: false, nullable: true,
 		},
 	},
 } as const;

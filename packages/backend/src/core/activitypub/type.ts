@@ -249,6 +249,7 @@ export interface IApEmoji extends IObject {
 	_misskey_license?: {
 		freeText: string | null;
 	};
+	_misskey_code?: string;
 }
 
 export const isEmoji = (object: IObject): object is IApEmoji =>

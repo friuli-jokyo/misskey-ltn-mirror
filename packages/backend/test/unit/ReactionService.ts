@@ -7,18 +7,56 @@ import * as assert from 'assert';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 
+import { DataSource } from 'typeorm';
 import { CoreModule } from '@/core/CoreModule.js';
 import { ReactionService } from '@/core/ReactionService.js';
 import { GlobalModule } from '@/GlobalModule.js';
+import { DI } from '@/di-symbols.js';
+import { insertEmojiExpression } from '@/misc/expression.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 describe('ReactionService', () => {
 	let reactionService: ReactionService;
+	let customEmojiService: CustomEmojiService;
+	let db: DataSource;
 
 	beforeAll(async () => {
 		const app = await Test.createTestingModule({
 			imports: [GlobalModule, CoreModule],
 		}).compile();
 		reactionService = app.get<ReactionService>(ReactionService);
+		customEmojiService = app.get<CustomEmojiService>(CustomEmojiService);
+		db = app.get<DataSource>(DI.db);
+	});
+
+	describe('toIdReactions', () => {
+		test('旧来の名前の鍵を絵文字 id の鍵にし、同じ絵文字の枠をまとめる', async () => {
+			const local = await insertEmojiExpression(db, { id: 'reactlocal1', name: 'react_local', host: null, originalUrl: 'https://example.com/l.png' }, true);
+			const remote = await insertEmojiExpression(db, { id: 'reactremote1', name: 'react_remote', host: 'remote.example', originalUrl: 'https://remote.example/r.png' });
+			await customEmojiService.localEmojisCache.refresh();
+
+			const actual = await reactionService.toIdReactions({
+				':react_local:': 1,
+				[`:_${local.id}:`]: 2,
+				':react_remote@remote.example:': 3,
+				':unknown@.:': 4,
+				'👍': 5,
+				'like': 6,
+			});
+
+			assert.deepStrictEqual(actual, {
+				[`:_${local.id}@.:`]: 3,
+				[`:_${remote.id}@remote.example:`]: 3,
+				':unknown@.:': 4,
+				'👍': 11,
+			});
+		});
+
+		test('絵文字 id の鍵から、同じ絵文字を名前で指す旧来の鍵を引ける', async () => {
+			assert.deepStrictEqual(await reactionService.legacyKeysOf(':_reactlocal1@.:'), [':react_local:']);
+			assert.deepStrictEqual(await reactionService.legacyKeysOf(':_reactremote1@remote.example:'), [':react_remote@remote.example:']);
+			assert.deepStrictEqual(await reactionService.legacyKeysOf(':react_local@.:'), []);
+		});
 	});
 
 	describe('normalize', () => {
@@ -134,9 +172,8 @@ describe('ReactionService', () => {
 	});
 
 	describe('create', () => {
-		test('ローカル限定カスタム絵文字はリモートノートへのリアクションではハートにフォールバックする', async () => {
-			const inserted: Array<{ reaction: string }> = [];
-			const service = new ReactionService(
+		function createMockedService(inserted: Array<{ reaction: string }>, customEmojiService: unknown): ReactionService {
+			return new ReactionService(
 				{ enableReactionsBuffering: false, enableChartsForRemoteUser: false, mediaSilencedHosts: [] } as never,
 				{
 					transaction: vi.fn(async (_isolationLevel: string, run: (transactionalEntityManager: unknown) => Promise<void>) => await run({
@@ -168,17 +205,7 @@ describe('ReactionService', () => {
 				} as never,
 				{ findOne: vi.fn() } as never,
 				{ toPunyNullable: (host: string | null) => host, isMediaSilencedHost: () => false } as never,
-				{
-					localEmojisCache: {
-						fetch: vi.fn().mockResolvedValue(new Map([['localonly', {
-							name: 'localonly',
-							host: null,
-							localOnly: true,
-							isSensitive: false,
-							roleIdsThatCanBeUsedThisEmojiAsReaction: [],
-						}]])),
-					},
-				} as never,
+				customEmojiService as never,
 				{ getUserRoles: vi.fn() } as never,
 				{ isLocalUser: (user: { host: string | null }) => user.host == null } as never,
 				{ isVisibleForMe: vi.fn().mockResolvedValue(true) } as never,
@@ -201,28 +228,82 @@ describe('ReactionService', () => {
 				{ createNotification: vi.fn() } as never,
 				{ update: vi.fn() } as never,
 			);
+		}
 
-			await service.create(
-				{ id: 'local-user', host: null, isBot: false },
-				{
-					id: 'remote-note',
-					userId: 'remote-user',
-					userHost: 'remote.example',
-					renoteId: null,
-					renote: null,
-					renoteUserHost: null,
-					reactionAcceptance: null,
-					reactionAndUserPairCache: [],
-					localOnly: false,
-					visibility: 'public',
-					replyId: null,
-					channelId: null,
-					visibleUserIds: [],
-				} as never,
-				':localonly:',
-			);
+		function note(overrides: Record<string, unknown> = {}): never {
+			return {
+				id: 'note',
+				userId: 'remote-user',
+				userHost: 'remote.example',
+				renoteId: null,
+				renote: null,
+				renoteUserHost: null,
+				reactionAcceptance: null,
+				reactionAndUserPairCache: [],
+				reactions: {},
+				localOnly: false,
+				visibility: 'public',
+				replyId: null,
+				channelId: null,
+				visibleUserIds: [],
+				...overrides,
+			} as never;
+		}
+
+		function emoji(id: string, overrides: Record<string, unknown> = {}) {
+			return {
+				id,
+				name: id,
+				host: null,
+				localOnly: false,
+				isSensitive: false,
+				roleIdsThatCanBeUsedThisEmojiAsReaction: [],
+				...overrides,
+			};
+		}
+
+		test('ローカル限定カスタム絵文字はリモートノートへのリアクションではハートにフォールバックする', async () => {
+			const inserted: Array<{ reaction: string }> = [];
+			const service = createMockedService(inserted, {
+				getUsableEmojiCodes: vi.fn().mockResolvedValue(new Map([['localonly', 'localonly-id']])),
+				getEmojisByIds: vi.fn().mockResolvedValue(new Map([['localonly-id', emoji('localonly-id', { localOnly: true })]])),
+			});
+
+			await service.create({ id: 'local-user', host: null, isBot: false }, note(), ':localonly:');
 
 			assert.strictEqual(inserted[0].reaction, '❤');
+		});
+
+		test('使える絵文字は code でも _<id> でも、絵文字 id の鍵になる', async () => {
+			const inserted: Array<{ reaction: string }> = [];
+			const service = createMockedService(inserted, {
+				getUsableEmojiCodes: vi.fn().mockResolvedValue(new Map([['code', 'emoji-id']])),
+				getEmojisByIds: vi.fn().mockResolvedValue(new Map([['emoji-id', emoji('emoji-id')]])),
+			});
+
+			await service.create({ id: 'local-user', host: null, isBot: false }, note({ userHost: null }), ':code:');
+			await service.create({ id: 'local-user', host: null, isBot: false }, note({ userHost: null }), ':_emoji-id@.:');
+
+			assert.strictEqual(inserted[0].reaction, ':_emoji-id:');
+			assert.strictEqual(inserted[1].reaction, ':_emoji-id:');
+		});
+
+		test('使えない絵文字は、ノートに枠があり現在の承認版にあるときだけ押せる', async () => {
+			const inserted: Array<{ reaction: string }> = [];
+			const isInCurrentVersion = vi.fn().mockResolvedValue(true);
+			const service = createMockedService(inserted, {
+				getUsableEmojiCodes: vi.fn().mockResolvedValue(new Map()),
+				getEmojisByIds: vi.fn().mockResolvedValue(new Map([['emoji-id', emoji('emoji-id')]])),
+				localEmojisCache: { fetch: vi.fn().mockResolvedValue(new Map()) },
+				isInCurrentVersion,
+			});
+
+			await service.create({ id: 'local-user', host: null, isBot: false }, note({ userHost: null }), ':_emoji-id@.:');
+			await service.create({ id: 'local-user', host: null, isBot: false }, note({ userHost: null, reactions: { ':_emoji-id:': 1 } }), ':_emoji-id@.:');
+			isInCurrentVersion.mockResolvedValue(false);
+			await service.create({ id: 'local-user', host: null, isBot: false }, note({ userHost: null, reactions: { ':_emoji-id:': 1 } }), ':_emoji-id@.:');
+
+			assert.deepStrictEqual(inserted.map(x => x.reaction), ['❤', ':_emoji-id:', '❤']);
 		});
 	});
 });

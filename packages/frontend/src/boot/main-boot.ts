@@ -25,12 +25,13 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
 import { mainRouter } from '@/router.js';
 import { makeHotkey } from '@/utility/hotkey.js';
-import { addCustomEmoji, removeCustomEmojis, updateCustomEmojis } from '@/custom-emojis.js';
+import { fetchCustomEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { updateCurrentAccount } from '@/accounts.js';
 import { migrateOldSettings } from '@/pref-migrate.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 import { isBirthday } from '@/utility/is-birthday.js';
+import { hasExpressionPolicy } from '@/utility/expression-policies.js';
 
 export async function mainBoot() {
 	const { isClientUpdated, lastVersion } = await common(async () => {
@@ -66,16 +67,33 @@ export async function mainBoot() {
 	reactionPicker.init();
 	emojiPicker.init();
 
+	let updatedClosed = Promise.resolve();
+
 	if (isClientUpdated != null && $i) {
-		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {
-			showAsModal: isClientUpdated,
-		}, {
-			closed: () => dispose(),
+		updatedClosed = new Promise(resolve => {
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {
+				showAsModal: isClientUpdated,
+			}, {
+				closed: () => {
+					dispose();
+					resolve();
+				},
+			});
 		});
 
 		// prefereces migration
 		// TODO: そのうち消す
 		migrateOldSettings(lastVersion);
+	}
+
+	if ($i) {
+		Promise.all([updatedClosed, prefer.cloudReady]).then(() => {
+			prefer.prunePendingChanges();
+			if (prefer.pendingChanges.value.length === 0) return;
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkPreferenceChangesNotice.vue')), {}, {
+				closed: () => dispose(),
+			});
+		});
 	}
 
 	try {
@@ -330,19 +348,25 @@ export async function mainBoot() {
 				});
 			});
 
-			stream.on('emojiAdded', emojiData => {
-				addCustomEmoji(emojiData.emoji);
+			stream.on('emojiAdded', () => {
+				fetchCustomEmojis(true, $i?.id ?? null);
 			});
 
-			stream.on('emojiUpdated', emojiData => {
-				updateCustomEmojis(emojiData.emojis);
+			stream.on('emojiUpdated', () => {
+				fetchCustomEmojis(true, $i?.id ?? null);
 			});
 
-			stream.on('emojiDeleted', emojiData => {
-				removeCustomEmojis(emojiData.emojis);
+			stream.on('emojiDeleted', () => {
+				fetchCustomEmojis(true, $i?.id ?? null);
 			});
 
 			stream.on('announcementCreated', onAnnouncementCreated);
+
+			stream.on('expressionPackPending', ({ userId }) => {
+				if ($i == null || userId === $i.id) return;
+				if (!hasExpressionPolicy('canReviewExpressionPack') && !hasExpressionPolicy('canNominateExpressionPack')) return;
+				updateCurrentAccount({ hasUnreadExpressionPack: true });
+			});
 
 			const main = markRaw(stream.useChannel('main', null, 'System'));
 
@@ -373,6 +397,10 @@ export async function mainBoot() {
 
 			main.on('readAllAnnouncements', () => {
 				updateCurrentAccount({ hasUnreadAnnouncement: false });
+			});
+
+			main.on('readAllExpressionPacks', () => {
+				updateCurrentAccount({ hasUnreadExpressionPack: false });
 			});
 
 			// 個人宛てお知らせが発行されたとき

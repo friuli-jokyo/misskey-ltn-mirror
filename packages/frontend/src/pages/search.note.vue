@@ -216,14 +216,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<MkFoldableSection v-if="paginator">
 		<template #header>{{ i18n.ts.searchResult }}</template>
-		<MkNotesTimeline :key="`searchNotes:${key}`" :paginator="paginator"/>
+		<div class="_gaps">
+			<MkNotesTimeline :key="`searchNotes:${key}`" :paginator="paginator"/>
+			<div v-if="progress" :class="$style.progress">
+				<div :class="$style.progressText">
+					<span>
+						<template v-if="progress.searching">{{ i18n.tsx._search.searchingRange({ range: progress.searching }) }}<MkEllipsis/></template>
+					</span>
+					<span>{{ progress.done }} / {{ progress.total }}</span>
+				</div>
+				<div :class="$style.progressBar">
+					<div :class="$style.progressBarValue" :style="{ width: `${progress.done / progress.total * 100}%` }"></div>
+				</div>
+			</div>
+		</div>
 	</MkFoldableSection>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, markRaw, ref, shallowRef, toRef } from 'vue';
+import { computed, markRaw, onBeforeUnmount, ref, shallowRef, toRef } from 'vue';
 import { host as localHost } from '@@/js/config.js';
+import { versatileLang } from '@@/js/intl-const.js';
 import type * as Misskey from 'misskey-js';
 import type { MkRadiosOption } from '@/components/MkRadios.vue';
 import { $i } from '@/i.js';
@@ -240,7 +254,7 @@ import MkInput from '@/components/MkInput.vue';
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
 import MkRadios from '@/components/MkRadios.vue';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
-import { Paginator } from '@/utility/paginator.js';
+import { NoteSearchPaginator, rangeOfId, rangeOfTime, rangeStartTime } from '@/utility/note-search-paginator.js';
 
 const props = withDefaults(defineProps<{
 	query?: string;
@@ -257,7 +271,7 @@ const props = withDefaults(defineProps<{
 const router = useRouter();
 
 const key = ref(0);
-const paginator = shallowRef<Paginator<'notes/search'> | null>(null);
+const paginator = shallowRef<NoteSearchPaginator | null>(null);
 
 const searchQuery = ref(toRef(props, 'query').value);
 const hostInput = ref(toRef(props, 'host').value);
@@ -272,7 +286,7 @@ const maxRenoteCount = ref<number | null>(null);
 const minReactionsCount = ref<number | null>(null);
 const maxReactionsCount = ref<number | null>(null);
 
-const user = shallowRef<Misskey.entities.UserDetailed | null>(null);
+const user = shallowRef<Misskey.entities.UserLite | null>(null);
 
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
 const noteSearchableScope = instance.noteSearchableScope ?? 'local';
@@ -309,7 +323,7 @@ const searchScope = ref<'all' | 'local' | 'server' | 'user'>((() => {
 
 const targetScope = ref<'all' | 'follows' | 'mentioned' | 'specified'>('all');
 
-const rangeScope = ref<'recent' | 'today' | 'thisMonth' | 'thisYear' | 'specified'>('recent');
+const rangeScope = ref<'specified' | 'recent' | 'today' | 'thisMonth' | 'thisYear'>('specified');
 
 const searchScopeDef = computed<MkRadiosOption[]>(() => {
 	const options: MkRadiosOption[] = [];
@@ -337,11 +351,11 @@ const targetScopeDef = computed<MkRadiosOption[]>(() => [
 ]);
 
 const rangeScopeDef = computed<MkRadiosOption[]>(() => [
+	{ value: 'specified', label: i18n.ts.specified },
 	{ value: 'recent', label: i18n.ts.recentPosts },
 	{ value: 'today', label: i18n.ts.today },
 	{ value: 'thisMonth', label: i18n.ts.thisMonth },
 	{ value: 'thisYear', label: i18n.ts.thisYear },
-	{ value: 'specified', label: i18n.ts.specified },
 ]);
 
 type SearchRequestParams = {
@@ -350,10 +364,6 @@ type SearchRequestParams = {
 	readonly userId?: string;
 	readonly rangeStartAt?: number | null;
 	readonly rangeEndAt?: number | null;
-	readonly sinceId?: string;
-	readonly untilId?: string;
-	readonly sinceDate?: number;
-	readonly untilDate?: number;
 	readonly onlyFollows?: boolean;
 	readonly onlyMentioned?: boolean;
 	readonly onlySpecified?: boolean;
@@ -393,20 +403,14 @@ const searchParams = computed<SearchRequestParams | null>(() => {
 	const trimmedQuery = searchQuery.value.trim();
 	if (!trimmedQuery) return null;
 
-	let sinceId: string | undefined;
-	let untilId: string | undefined;
 	let sinceDateValue: number | undefined;
 	let untilDateValue: number | undefined;
 
 	const now = new Date();
 	switch (rangeScope.value) {
-		case 'recent': {
-			const since = now.valueOf() - 9466848e5;
-			const until = since + 0x81bf1000;
-			sinceId = since.toString(36).padStart(8, '0').slice(0, 2) + '00000000';
-			untilId = until.toString(36).padStart(8, '0').slice(0, 2) + '00000000';
+		case 'recent':
+			sinceDateValue = rangeStartTime(rangeOfTime(now.valueOf()));
 			break;
-		}
 
 		case 'today':
 			sinceDateValue = new Date(now.getFullYear(), now.getMonth(), now.getDate()).valueOf();
@@ -431,8 +435,6 @@ const searchParams = computed<SearchRequestParams | null>(() => {
 
 	const derived = {
 		query: trimmedQuery,
-		sinceId,
-		untilId,
 		rangeStartAt: sinceDateValue,
 		rangeEndAt: untilDateValue,
 		onlyFollows: targetScope.value === 'follows',
@@ -449,10 +451,10 @@ const searchParams = computed<SearchRequestParams | null>(() => {
 	if (searchScope.value === 'user') {
 		if (user.value == null) return null;
 		return {
+			...searchRange(),
 			...derived,
 			host: fixHostIfLocal(user.value.host),
 			userId: user.value.id,
-			...searchRange(),
 		};
 	}
 
@@ -465,17 +467,17 @@ const searchParams = computed<SearchRequestParams | null>(() => {
 			} catch { /* empty */ }
 		}
 		return {
+			...searchRange(),
 			...derived,
 			host: fixHostIfLocal(trimmedHost),
-			...searchRange(),
 		};
 	}
 
 	if (instance.federation === 'none' || searchScope.value === 'local') {
 		return {
+			...searchRange(),
 			...derived,
 			host: '.',
-			...searchRange(),
 		};
 	}
 
@@ -562,15 +564,35 @@ async function search() {
 		}
 	}
 
-	paginator.value = markRaw(new Paginator('notes/search', {
-		limit: 10,
-		params: {
-			...searchParams.value,
-		} as Misskey.Endpoints['notes/search']['req'],
-	}));
+	const params = searchParams.value;
+	const floor = instance.noteIdFloor;
+	const top = Math.min(rangeOfTime(Date.now()), params.rangeEndAt != null ? rangeOfTime(params.rangeEndAt) : Infinity);
+	const bottom = Math.max(floor != null ? rangeOfId(floor) : 0, params.rangeStartAt != null ? rangeOfTime(params.rangeStartAt) : 0);
+
+	paginator.value?.abort();
+	paginator.value = markRaw(new NoteSearchPaginator(params as Misskey.Endpoints['notes/search']['req'], top, bottom));
 
 	key.value++;
 }
+
+const rangeFormat = new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'numeric', day: 'numeric' });
+
+const progress = computed(() => {
+	const p = paginator.value;
+	if (p == null || p.top < p.bottom) return null;
+	const current = p.current.value;
+	const total = p.top - p.bottom + 1;
+	const busy = !p.isDone() && (p.fetching.value || p.fetchingOlder.value || p.fetchingNewer.value);
+	return {
+		done: p.isDone() ? total : p.ascending.value ? current - p.bottom : p.top - current,
+		total,
+		searching: busy ? rangeFormat.formatRange(rangeStartTime(current), Math.min(rangeStartTime(current + 1) - 1, Date.now())) : null,
+	};
+});
+
+onBeforeUnmount(() => {
+	paginator.value?.abort();
+});
 </script>
 <style lang="scss" module>
 .subOptionRoot {
@@ -590,6 +612,31 @@ async function search() {
 .dtl {
 	flex: 1 1 0;
 	min-width: 0;
+}
+
+.progress {
+	font-size: 0.85em;
+	opacity: 0.7;
+}
+
+.progressText {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 4px;
+}
+
+.progressBar {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--MI_THEME-divider);
+	overflow: clip;
+}
+
+.progressBarValue {
+	height: 100%;
+	background: var(--MI_THEME-accent);
+	transition: width 0.3s ease;
 }
 
 .userSelectLabel {

@@ -13,6 +13,11 @@ export class MiChannel {
 	@PrimaryColumn(id())
 	public id: string;
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Index()
 	@Column('timestamp with time zone', {
 		nullable: true,

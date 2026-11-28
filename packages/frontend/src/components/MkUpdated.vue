@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.version">✨{{ version }}🚀</div>
 		<div v-if="isBeta" :class="$style.beta">{{ i18n.ts.thankYouForTestingBeta }}</div>
 		<MkButton @click="whatIsNew">{{ i18n.ts.whatIsNew }}</MkButton>
-		<MkButton :class="$style.gotIt" primary @click="read = true">{{ i18n.ts.gotIt }}</MkButton>
+		<MkButton :class="$style.gotIt" primary @click="read = true; emit('closed')">{{ i18n.ts.gotIt }}</MkButton>
 	</div>
 </div>
 </template>

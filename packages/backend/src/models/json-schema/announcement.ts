@@ -26,6 +26,21 @@ export const packedAnnouncementSchema = {
 			type: 'string',
 			optional: false, nullable: false,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		title: {
 			type: 'string',
 			optional: false, nullable: false,

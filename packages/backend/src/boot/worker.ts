@@ -11,6 +11,7 @@ import type { Config } from '@/config.js';
 import { configureLogging, shutdownLogging } from '@/logging/logging-runtime.js';
 import { initTelemetry, shutdownTelemetry } from '@/core/telemetry/telemetry-registry.js';
 import { QueueModule } from '@/core/QueueModule.js';
+import { lowerThreadPriority } from '@/queue/queue-pace.js';
 import { initExtraThreadPool, jobQueue, server } from './common.js';
 import { installShutdownSignalHandlers } from './shutdown-handler.js';
 import type { INestApplicationContext } from '@nestjs/common';
@@ -53,8 +54,10 @@ export async function workerMain() {
 			serverApp.get(QueueModule).startQueueEventListeners();
 		}
 	} else if (envOption.onlyQueue) {
+		lowerThreadPriority();
 		jobQueueApp = await jobQueue();
 	} else {
+		lowerThreadPriority();
 		jobQueueApp = await jobQueue();
 	}
 

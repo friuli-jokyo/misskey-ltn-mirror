@@ -33,20 +33,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 				<MkButton rounded style="margin: 0 auto;" @click="changeImage">{{ i18n.ts.selectFile }}</MkButton>
-				<MkInput v-model="name" pattern="[a-z0-9_]" autocapitalize="off">
+				<MkInfo v-if="userPack != null">
+					<div class="_gaps_s">
+						<I18n :src="i18n.ts._expressionPack.inUserPack" tag="div">
+							<template #pack><MkA :to="`/expression-packs/${userPack.id}`" class="_link">{{ userPack.name }}</MkA></template>
+						</I18n>
+						<div :class="$style.userPackStatus">
+							<MkExpressionStatus :status="userPack.versionStatus"/>
+							<span v-if="userPack.isRevoked">{{ i18n.ts._expressionPack.revoked }}</span>
+						</div>
+					</div>
+				</MkInfo>
+				<MkInfo v-if="contentLocked" warn>{{ i18n.ts._expressionPack.notInCurrentVersion }}</MkInfo>
+				<MkInput v-model="name" pattern="[a-z0-9_]" autocapitalize="off" :disabled="contentLocked">
 					<template #label>{{ i18n.ts.name }}</template>
 				</MkInput>
-				<MkInput v-model="category" :datalist="customEmojiCategories.filter(x => x != null)">
+				<MkInput v-model="category" :datalist="customEmojiCategories.filter(x => x != null)" :disabled="userPack != null">
 					<template #label>{{ i18n.ts.category }}</template>
 				</MkInput>
-				<MkInput v-model="aliases" autocapitalize="off">
+				<MkInput v-model="aliases" autocapitalize="off" :disabled="contentLocked">
 					<template #label>{{ i18n.ts.tags }}</template>
 					<template #caption>
 						{{ i18n.ts.theKeywordWhenSearchingForCustomEmoji }}<br/>
 						{{ i18n.ts.setMultipleBySeparatingWithSpace }}
 					</template>
 				</MkInput>
-				<MkInput v-model="license" :mfmAutocomplete="true">
+				<MkInput v-model="license" :mfmAutocomplete="true" :disabled="contentLocked">
 					<template #label>{{ i18n.ts.license }}</template>
 				</MkInput>
 				<MkFolder>
@@ -95,6 +107,7 @@ import { customEmojiCategories } from '@/custom-emojis.js';
 import MkSwitch from '@/components/MkSwitch.vue';
 import { selectFile } from '@/utility/drive.js';
 import MkRolePreview from '@/components/MkRolePreview.vue';
+import MkExpressionStatus from '@/components/MkExpressionStatus.vue';
 
 const props = defineProps<{
 	emoji?: Misskey.entities.EmojiDetailed,
@@ -106,6 +119,8 @@ const emit = defineEmits<{
 }>();
 
 const windowEl = useTemplateRef('windowEl');
+const userPack = props.emoji?.userPack ?? null;
+const contentLocked = userPack != null && !userPack.isCurrentVersion;
 const name = ref<string>(props.emoji ? props.emoji.name : '');
 const category = ref<string>(props.emoji?.category ? props.emoji.category : '');
 const aliases = ref<string>(props.emoji ? props.emoji.aliases.join(' ') : '');
@@ -179,6 +194,7 @@ async function done() {
 			hidden: params.hidden,
 			conspicuousScale: params.conspicuousScale,
 			roleIdsThatCanBeUsedThisEmojiAsReaction: params.roleIdsThatCanBeUsedThisEmojiAsReaction,
+			userPack: props.emoji.userPack,
 		} satisfies Misskey.entities.EmojiDetailed;
 
 		await os.apiWithDialog('admin/emoji/update', {
@@ -211,7 +227,9 @@ async function del() {
 	if (!props.emoji) return;
 	const { canceled } = await os.confirm({
 		type: 'warning',
-		text: i18n.tsx.removeAreYouSure({ x: name.value }),
+		text: userPack != null
+			? i18n.tsx._expressionPack.deleteInUserPackConfirm({ x: name.value })
+			: i18n.tsx.removeAreYouSure({ x: name.value }),
 	});
 	if (canceled) return;
 
@@ -227,6 +245,12 @@ async function del() {
 </script>
 
 <style lang="scss" module>
+.userPackStatus {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
 .imgs {
 	display: flex;
 	gap: 8px;
@@ -242,7 +266,7 @@ async function del() {
 .img {
 	display: block;
 	height: 64px;
-	width: 64px;
+	max-width: 100%;
 	object-fit: contain;
 }
 

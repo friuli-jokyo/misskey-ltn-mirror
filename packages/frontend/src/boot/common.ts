@@ -27,6 +27,7 @@ import { deckStore } from '@/ui/deck/deck-store.js';
 import { analytics, initAnalytics } from '@/analytics.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { fetchCustomEmojis } from '@/custom-emojis.js';
+import { migrateEmojiPrefsToIds } from '@/utility/emoji-prefs-migration.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { launchPlugins } from '@/plugin.js';
@@ -106,7 +107,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 	// 一斉リロード
 	reloadChannel.addEventListener('message', path => {
-		if (path !== null) window.location.href = path;
+		if (path.data !== null) window.location.href = path.data;
 		else window.location.reload();
 	});
 
@@ -243,7 +244,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	//#endregion
 
 	try {
-		await fetchCustomEmojis();
+		await fetchCustomEmojis(false, $i?.id ?? null);
+		migrateEmojiPrefsToIds();
 	} catch (err) { /* empty */ }
 
 	// analytics

@@ -300,6 +300,10 @@ export const packedMetaLiteSchema = {
 			optional: false, nullable: false,
 			default: 'local',
 		},
+		noteIdFloor: {
+			type: 'string',
+			optional: false, nullable: true,
+		},
 		maxFileSize: {
 			type: 'number',
 			optional: false, nullable: false,

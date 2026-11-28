@@ -89,21 +89,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #label><SearchLabel>{{ i18n.ts.experimentalFeatures }}</SearchLabel></template>
 
 					<div class="_gaps_m">
-						<MkSwitch v-model="skipNoteRender">
-							<template #label>Enable note render skipping</template>
-						</MkSwitch>
-						<MkSwitch v-model="stackingRouterView">
-							<template #label>Enable stacking router view</template>
-						</MkSwitch>
-						<MkSwitch v-model="enableFolderPageView">
-							<template #label>Enable folder page view</template>
-						</MkSwitch>
-						<MkSwitch v-model="enableHapticFeedback">
-							<template #label>Enable haptic feedback</template>
-						</MkSwitch>
-						<MkSwitch v-model="enableWebTranslatorApi">
-							<template #label>Enable in-browser translator API</template>
-						</MkSwitch>
+						<XSkipNoteRender/>
+						<XExperimentalStackingRouterView/>
+						<XExperimentalEnableFolderPageView/>
+						<XExperimentalEnableHapticFeedback/>
+						<XExperimentalEnableWebTranslatorApi/>
 					</div>
 				</MkFolder>
 			</SearchMarker>
@@ -114,9 +104,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #label><SearchLabel>{{ i18n.ts.developer }}</SearchLabel></template>
 
 					<div class="_gaps_m">
-						<MkSwitch v-model="devMode">
-							<template #label>{{ i18n.ts.devMode }}</template>
-						</MkSwitch>
+						<XDevMode/>
 					</div>
 				</MkFolder>
 			</SearchMarker>
@@ -147,7 +135,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 import XMigration from './migration.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import FormLink from '@/components/form/link.vue';
@@ -166,24 +154,19 @@ import { prefer } from '@/preferences.js';
 import MkRolePreview from '@/components/MkRolePreview.vue';
 import { signout } from '@/signout.js';
 import { hideAllTips as _hideAllTips, resetAllTips as _resetAllTips } from '@/tips.js';
-import { suggestReload } from '@/utility/reload-suggest.js';
 import { cloudBackup } from '@/preferences/utility.js';
+import XSkipNoteRender from '@/preferences/controls/skipNoteRender.vue';
+import XExperimentalStackingRouterView from '@/preferences/controls/experimental.stackingRouterView.vue';
+import XExperimentalEnableFolderPageView from '@/preferences/controls/experimental.enableFolderPageView.vue';
+import XExperimentalEnableHapticFeedback from '@/preferences/controls/experimental.enableHapticFeedback.vue';
+import XExperimentalEnableWebTranslatorApi from '@/preferences/controls/experimental.enableWebTranslatorApi.vue';
+import XDevMode from '@/preferences/controls/devMode.vue';
 
 const $i = ensureSignin();
 
 const storagePersisted = await getStoragePersistenceStatusRef();
 
 const reportError = prefer.model('reportError');
-const skipNoteRender = prefer.model('skipNoteRender');
-const devMode = prefer.model('devMode');
-const stackingRouterView = prefer.model('experimental.stackingRouterView');
-const enableFolderPageView = prefer.model('experimental.enableFolderPageView');
-const enableHapticFeedback = prefer.model('experimental.enableHapticFeedback');
-const enableWebTranslatorApi = prefer.model('experimental.enableWebTranslatorApi');
-
-watch(skipNoteRender, () => {
-	suggestReload();
-});
 
 async function deleteAccount() {
 	{

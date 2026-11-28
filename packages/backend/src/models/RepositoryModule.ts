@@ -32,6 +32,20 @@ import {
 	MiUserDriveUsage,
 	MiDriveFolder,
 	MiEmoji,
+	MiExpression,
+	MiExpressionPack,
+	MiExpressionPackVersion,
+	MiExpressionPackVersionItem,
+	MiExpressionPackVersionEmoji,
+	MiExpressionPackSubscription,
+	MiExpressionPackVersionRead,
+	MiExpressionCode,
+	MiContractVersion,
+	MiExpressionChecklistVersion,
+	MiExpressionReviewerRecord,
+	MiExpressionRequestRegulation,
+	MiExpressionRequestRegulationVersion,
+	MiExpressionDiscussionPost,
 	MiFlash,
 	MiFlashLike,
 	MiFollowing,
@@ -300,6 +314,90 @@ const $instancesRepository: Provider = {
 const $emojisRepository: Provider = {
 	provide: DI.emojisRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiEmoji).extend(miRepository as MiRepository<MiEmoji>),
+	inject: [DI.db],
+};
+
+const $expressionsRepository: Provider = {
+	provide: DI.expressionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpression).extend(miRepository as MiRepository<MiExpression>),
+	inject: [DI.db],
+};
+
+const $expressionPacksRepository: Provider = {
+	provide: DI.expressionPacksRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPack).extend(miRepository as MiRepository<MiExpressionPack>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionsRepository: Provider = {
+	provide: DI.expressionPackVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersion).extend(miRepository as MiRepository<MiExpressionPackVersion>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionItemsRepository: Provider = {
+	provide: DI.expressionPackVersionItemsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersionItem).extend(miRepository as MiRepository<MiExpressionPackVersionItem>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionEmojisRepository: Provider = {
+	provide: DI.expressionPackVersionEmojisRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersionEmoji).extend(miRepository as MiRepository<MiExpressionPackVersionEmoji>),
+	inject: [DI.db],
+};
+
+const $expressionPackSubscriptionsRepository: Provider = {
+	provide: DI.expressionPackSubscriptionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackSubscription).extend(miRepository as MiRepository<MiExpressionPackSubscription>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionReadsRepository: Provider = {
+	provide: DI.expressionPackVersionReadsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersionRead).extend(miRepository as MiRepository<MiExpressionPackVersionRead>),
+	inject: [DI.db],
+};
+
+const $expressionCodesRepository: Provider = {
+	provide: DI.expressionCodesRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionCode).extend(miRepository as MiRepository<MiExpressionCode>),
+	inject: [DI.db],
+};
+
+const $contractVersionsRepository: Provider = {
+	provide: DI.contractVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiContractVersion).extend(miRepository as MiRepository<MiContractVersion>),
+	inject: [DI.db],
+};
+
+const $expressionChecklistVersionsRepository: Provider = {
+	provide: DI.expressionChecklistVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionChecklistVersion).extend(miRepository as MiRepository<MiExpressionChecklistVersion>),
+	inject: [DI.db],
+};
+
+const $expressionReviewerRecordsRepository: Provider = {
+	provide: DI.expressionReviewerRecordsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionReviewerRecord).extend(miRepository as MiRepository<MiExpressionReviewerRecord>),
+	inject: [DI.db],
+};
+
+const $expressionRequestRegulationsRepository: Provider = {
+	provide: DI.expressionRequestRegulationsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionRequestRegulation).extend(miRepository as MiRepository<MiExpressionRequestRegulation>),
+	inject: [DI.db],
+};
+
+const $expressionRequestRegulationVersionsRepository: Provider = {
+	provide: DI.expressionRequestRegulationVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionRequestRegulationVersion).extend(miRepository as MiRepository<MiExpressionRequestRegulationVersion>),
+	inject: [DI.db],
+};
+
+const $expressionDiscussionPostsRepository: Provider = {
+	provide: DI.expressionDiscussionPostsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionDiscussionPost).extend(miRepository as MiRepository<MiExpressionDiscussionPost>),
 	inject: [DI.db],
 };
 
@@ -658,6 +756,20 @@ const $reversiGamesRepository: Provider = {
 		$followRequestsRepository,
 		$instancesRepository,
 		$emojisRepository,
+		$expressionsRepository,
+		$expressionPacksRepository,
+		$expressionPackVersionsRepository,
+		$expressionPackVersionItemsRepository,
+		$expressionPackVersionEmojisRepository,
+		$expressionPackSubscriptionsRepository,
+		$expressionPackVersionReadsRepository,
+		$expressionCodesRepository,
+		$contractVersionsRepository,
+		$expressionChecklistVersionsRepository,
+		$expressionReviewerRecordsRepository,
+		$expressionRequestRegulationsRepository,
+		$expressionRequestRegulationVersionsRepository,
+		$expressionDiscussionPostsRepository,
 		$driveFilesRepository,
 		$driveFileAccessKeysRepository,
 		$driveFileMd5sRepository,
@@ -747,6 +859,20 @@ const $reversiGamesRepository: Provider = {
 		$followRequestsRepository,
 		$instancesRepository,
 		$emojisRepository,
+		$expressionsRepository,
+		$expressionPacksRepository,
+		$expressionPackVersionsRepository,
+		$expressionPackVersionItemsRepository,
+		$expressionPackVersionEmojisRepository,
+		$expressionPackSubscriptionsRepository,
+		$expressionPackVersionReadsRepository,
+		$expressionCodesRepository,
+		$contractVersionsRepository,
+		$expressionChecklistVersionsRepository,
+		$expressionReviewerRecordsRepository,
+		$expressionRequestRegulationsRepository,
+		$expressionRequestRegulationVersionsRepository,
+		$expressionDiscussionPostsRepository,
 		$driveFilesRepository,
 		$driveFileAccessKeysRepository,
 		$driveFileMd5sRepository,

@@ -100,7 +100,7 @@ const props = withDefaults(defineProps<{
 	customSound: null,
 });
 
-provide('inTimeline', true);
+provide(DI.inTimeline, computed(() => props.src));
 provide('tl_withSensitive', computed(() => props.withSensitive));
 provide(DI.inChannel, computed(() => props.src === 'channel' && props.channel || null));
 

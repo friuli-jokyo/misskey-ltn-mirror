@@ -459,6 +459,11 @@ describe('PartitionMigrationProcessorService', () => {
 			'noteReactionCutover',
 			'reactionForeignKeys',
 			'reactionAnalyze',
+			'expressionUserEmojiIds',
+			'expressionTextEmojiIds',
+			'expressionNoteEmojiIds',
+			'expressionNoteReactionKeys',
+			'expressionReactionRows',
 		]);
 	});
 

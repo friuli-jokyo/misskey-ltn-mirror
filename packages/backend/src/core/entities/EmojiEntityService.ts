@@ -4,16 +4,21 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { EmojisRepository, MiRole, RolesRepository } from '@/models/_.js';
 import type { Packed } from '@/misc/json-schema.js';
 import type { MiEmoji } from '@/models/Emoji.js';
 import { bindThis } from '@/decorators.js';
+import { fetchEmojiPlacements } from '@/misc/expression.js';
+import type { EmojiPlacement } from '@/misc/expression.js';
 
 @Injectable()
 export class EmojiEntityService {
 	constructor(
+		@Inject(DI.db)
+		private db: DataSource,
+
 		@Inject(DI.emojisRepository)
 		private emojisRepository: EmojisRepository,
 		@Inject(DI.rolesRepository)
@@ -78,14 +83,50 @@ export class EmojiEntityService {
 		return Promise.all(emojis.map(x => this.packDetailed(x)));
 	}
 
+	/**
+	 * 利用者のパックに載っている絵文字は、名前・カテゴリ・エイリアス・ライセンスをパック側の値にし、パックの情報を付ける
+	 */
+	@bindThis
+	private userPackOf<T extends { name: string; category: string | null; aliases: string[]; license: string | null }>(packed: T, placement: EmojiPlacement | undefined): T & { userPack: Packed<'EmojiDetailedAdmin'>['userPack'] } {
+		if (placement?.packUserId == null) return { ...packed, userPack: null };
+		return {
+			...packed,
+			name: placement.code,
+			category: placement.packName,
+			aliases: placement.aliases,
+			license: placement.license,
+			userPack: {
+				id: placement.packId,
+				name: placement.packName,
+				userId: placement.packUserId,
+				versionId: placement.versionId,
+				versionStatus: placement.versionStatus,
+				isCurrentVersion: placement.isCurrent,
+				isRevoked: placement.revoked,
+			},
+		};
+	}
+
+	@bindThis
+	public async packDetailedForModerationMany(
+		emojis: MiEmoji[],
+	): Promise<Packed<'EmojiDetailed'>[]> {
+		const placements = await fetchEmojiPlacements(this.db, emojis.filter(x => x.host == null).map(x => x.id));
+		return await Promise.all(emojis.map(async x => this.userPackOf(await this.packDetailed(x), placements.get(x.id))));
+	}
+
 	@bindThis
 	public async packDetailedAdmin(
 		src: MiEmoji['id'] | MiEmoji,
 		hint?: {
 			roles?: Map<MiRole['id'], MiRole>
+			placements?: Map<MiEmoji['id'], EmojiPlacement>
 		},
 	): Promise<Packed<'EmojiDetailedAdmin'>> {
 		const emoji = typeof src === 'object' ? src : await this.emojisRepository.findOneByOrFail({ id: src });
+		const placement = hint?.placements != null
+			? hint.placements.get(emoji.id)
+			: emoji.host == null ? (await fetchEmojiPlacements(this.db, [emoji.id])).get(emoji.id) : undefined;
 
 		const roles = Array.of<MiRole>();
 		if (emoji.roleIdsThatCanBeUsedThisEmojiAsReaction.length > 0) {
@@ -111,7 +152,7 @@ export class EmojiEntityService {
 			});
 		}
 
-		return {
+		return this.userPackOf({
 			id: emoji.id,
 			updatedAt: emoji.updatedAt?.toISOString() ?? null,
 			name: emoji.name,
@@ -126,7 +167,7 @@ export class EmojiEntityService {
 			localOnly: emoji.localOnly,
 			isSensitive: emoji.isSensitive,
 			roleIdsThatCanBeUsedThisEmojiAsReaction: roles.map(it => ({ id: it.id, name: it.name })),
-		};
+		}, placement);
 	}
 
 	@bindThis
@@ -157,7 +198,9 @@ export class EmojiEntityService {
 			hintRoles = new Map(roles.map(x => [x.id, x]));
 		}
 
-		return Promise.all(emojis.map(x => this.packDetailedAdmin(x, { roles: hintRoles })));
+		const placements = await fetchEmojiPlacements(this.db, emojiEntities.filter(x => x.host == null).map(x => x.id));
+
+		return Promise.all(emojis.map(x => this.packDetailedAdmin(x, { roles: hintRoles, placements })));
 	}
 }
 

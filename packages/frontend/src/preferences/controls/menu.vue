@@ -1,0 +1,129 @@
+<!--
+SPDX-FileCopyrightText: syuilo and misskey-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<div class="_gaps_m">
+	<FormSlot>
+		<template #label><SearchLabel>{{ i18n.ts.navbar }}</SearchLabel></template>
+		<MkContainer :showHeader="false">
+			<MkDraggable
+				v-model="items"
+				direction="vertical"
+				manualDragStart
+			>
+				<template #default="{ item, dragStart }">
+					<div
+						v-if="item.type === '-' || navbarItemDef[item.type]"
+						:class="$style.item"
+					>
+						<button class="_button" :class="$style.itemHandle" tabindex="-1" :draggable="true" @dragstart.stop="dragStart"><i class="ti ti-menu"></i></button>
+						<i class="ti-fw" :class="[$style.itemIcon, navbarItemDef[item.type]?.icon]"></i><span :class="$style.itemText">{{ navbarItemDef[item.type]?.title ?? i18n.ts.divider }}</span>
+						<button class="_button" :class="$style.itemRemove" @click="removeItem(item.id)"><i class="ti ti-x"></i></button>
+					</div>
+				</template>
+			</MkDraggable>
+		</MkContainer>
+	</FormSlot>
+	<div class="_buttons">
+		<MkButton @click="addItem"><i class="ti ti-plus"></i> {{ i18n.ts.addItem }}</MkButton>
+		<MkButton danger @click="reset"><i class="ti ti-reload"></i> {{ i18n.ts.default }}</MkButton>
+		<MkButton primary class="save" @click="save"><i class="ti ti-device-floppy"></i> {{ i18n.ts.save }}</MkButton>
+	</div>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, ref } from 'vue';
+import MkButton from '@/components/MkButton.vue';
+import FormSlot from '@/components/form/slot.vue';
+import MkContainer from '@/components/MkContainer.vue';
+import MkDraggable from '@/components/MkDraggable.vue';
+import * as os from '@/os.js';
+import { navbarItemDef } from '@/navbar.js';
+import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
+import { getInitialPrefValue } from '@/preferences/manager.js';
+import { genId } from '@/utility/id.js';
+
+const items = ref(prefer.s.menu.map(x => ({
+	id: genId(),
+	type: x,
+})));
+const itemTypeValues = computed(() => items.value.map(x => x.type));
+
+async function addItem() {
+	const menu = Object.keys(navbarItemDef).filter(k => !itemTypeValues.value.includes(k));
+	const { canceled, result: item } = await os.select({
+		title: i18n.ts.addItem,
+		items: [...menu.map(k => ({
+			value: k, label: navbarItemDef[k].title,
+		})), {
+			value: '-', label: i18n.ts.divider,
+		}],
+	});
+	if (canceled || item == null) return;
+	items.value = [...items.value, {
+		id: genId(),
+		type: item,
+	}];
+}
+
+function removeItem(itemId: string) {
+	items.value = items.value.filter(i => i.id !== itemId);
+}
+
+function save() {
+	prefer.commit('menu', itemTypeValues.value);
+	os.success();
+}
+
+function reset() {
+	items.value = getInitialPrefValue('menu').map(x => ({
+		id: genId(),
+		type: x,
+	}));
+}
+</script>
+
+<style lang="scss" module>
+.item {
+	position: relative;
+	display: block;
+	line-height: 2.85rem;
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+	color: var(--MI_THEME-navFg);
+}
+
+.itemIcon {
+	position: relative;
+	width: 32px;
+	margin-right: 8px;
+}
+
+.itemText {
+	position: relative;
+	font-size: 0.9em;
+}
+
+.itemRemove {
+	position: absolute;
+	z-index: 10000;
+	width: 32px;
+	height: 32px;
+	color: #ff2a2a;
+	right: 8px;
+	opacity: 0.8;
+}
+
+.itemHandle {
+	cursor: move;
+	width: 32px;
+	height: 32px;
+	margin: 0 8px;
+	opacity: 0.5;
+}
+</style>

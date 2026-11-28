@@ -146,6 +146,17 @@ type CondFormulaValueFollowersMoreThanOrEq = {
 /**
  * フォロー数が指定値以下の場合のみ成立とする
  */
+type CondFormulaValueExpressionReviewKappaMoreThanOrEq = {
+	type: 'expressionReviewKappaMoreThanOrEq';
+	alpha: number;
+	value: number;
+};
+
+type CondFormulaValueExpressionReviewCountMoreThanOrEq = {
+	type: 'expressionReviewCountMoreThanOrEq';
+	value: number;
+};
+
 type CondFormulaValueFollowingLessThanOrEq = {
 	type: 'followingLessThanOrEq';
 	value: number;
@@ -197,7 +208,9 @@ export type RoleCondFormulaValue = { id: string } & (
 	CondFormulaValueFollowingLessThanOrEq |
 	CondFormulaValueFollowingMoreThanOrEq |
 	CondFormulaValueNotesLessThanOrEq |
-	CondFormulaValueNotesMoreThanOrEq
+	CondFormulaValueNotesMoreThanOrEq |
+	CondFormulaValueExpressionReviewKappaMoreThanOrEq |
+	CondFormulaValueExpressionReviewCountMoreThanOrEq
 );
 
 @Entity('role')

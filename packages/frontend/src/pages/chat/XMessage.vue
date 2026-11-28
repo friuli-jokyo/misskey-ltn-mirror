@@ -14,6 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				ref="text"
 				class="_selectable"
 				:text="message.text"
+				:emojiUrls="message.emojis" :emojiIds="message.emojiIds"
 				:i="$i"
 				:nyaize="'respect'"
 				:enableEmojiMenu="true"
@@ -326,7 +327,6 @@ function showMenu(ev: PointerEvent, contextmenu = false) {
 }
 
 .reactionIcon {
-	width: 24px;
-	height: 24px;
+	height: 24px !important;
 }
 </style>

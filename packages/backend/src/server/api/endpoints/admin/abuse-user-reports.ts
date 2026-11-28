@@ -39,6 +39,21 @@ export const meta = {
 					type: 'string',
 					nullable: false, optional: false,
 				},
+				emojis: {
+					type: 'object',
+					optional: true, nullable: false,
+					additionalProperties: {
+						type: 'string',
+					},
+				},
+				emojiIds: {
+					type: 'object',
+					optional: true, nullable: false,
+					additionalProperties: {
+						type: 'string',
+						format: 'id',
+					},
+				},
 				resolved: {
 					type: 'boolean',
 					nullable: false, optional: false,

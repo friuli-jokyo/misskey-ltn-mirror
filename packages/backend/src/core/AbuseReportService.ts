@@ -14,6 +14,7 @@ import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
 import { IdService } from './IdService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class AbuseReportService {
@@ -30,6 +31,7 @@ export class AbuseReportService {
 		private systemAccountService: SystemAccountService,
 		private apRendererService: ApRendererService,
 		private moderationLogService: ModerationLogService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -50,7 +52,7 @@ export class AbuseReportService {
 		reporterHost: MiAbuseUserReport['reporterHost'],
 		comment: string,
 	}[]) {
-		const entities = params.map(param => {
+		const entities = await Promise.all(params.map(async param => {
 			return {
 				id: this.idService.gen(),
 				targetUserId: param.targetUserId,
@@ -58,8 +60,9 @@ export class AbuseReportService {
 				reporterId: param.reporterId,
 				reporterHost: param.reporterHost,
 				comment: param.comment,
+				emojiIds: param.reporterHost == null ? await this.customEmojiService.resolveTextEmojiIds(param.reporterId, [param.comment]) : {},
 			};
-		});
+		}));
 
 		const reports = Array.of<MiAbuseUserReport>();
 		for (const entity of entities) {

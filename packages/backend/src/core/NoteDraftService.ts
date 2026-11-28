@@ -15,8 +15,9 @@ import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { isRenote, isQuote } from '@/misc/is-renote.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { QueueService } from '@/core/QueueService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
-export type NoteDraftOptions = Omit<MiNoteDraft, 'id' | 'userId' | 'user' | 'reply' | 'renote' | 'channel'>;
+export type NoteDraftOptions = Omit<MiNoteDraft, 'id' | 'userId' | 'user' | 'reply' | 'renote' | 'channel' | 'emojiIds'>;
 
 @Injectable()
 export class NoteDraftService {
@@ -43,6 +44,7 @@ export class NoteDraftService {
 		private idService: IdService,
 		private noteEntityService: NoteEntityService,
 		private queueService: QueueService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -85,6 +87,7 @@ export class NoteDraftService {
 			...data,
 			id: this.idService.gen(),
 			userId: me.id,
+			emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [data.text, data.cw, ...(data.pollChoices ?? [])]),
 		});
 
 		if (draft.scheduledAt && draft.isActuallyScheduled) {
@@ -122,7 +125,14 @@ export class NoteDraftService {
 		await this.validate(me, data);
 
 		const updatedDraft = await this.noteDraftsRepository.createQueryBuilder().update()
-			.set(data)
+			.set({
+				...data,
+				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [
+					data.text !== undefined ? data.text : draft.text,
+					data.cw !== undefined ? data.cw : draft.cw,
+					...((data.pollChoices !== undefined ? data.pollChoices : draft.pollChoices) ?? []),
+				]),
+			})
 			.where('id = :id', { id: draftId })
 			.returning('*')
 			.execute()

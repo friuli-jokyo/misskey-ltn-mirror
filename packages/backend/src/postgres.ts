@@ -35,6 +35,20 @@ import { MiDriveFileMd5 } from '@/models/DriveFileMd5.js';
 import { MiUserDriveUsage } from '@/models/UserDriveUsage.js';
 import { MiDriveFolder } from '@/models/DriveFolder.js';
 import { MiEmoji } from '@/models/Emoji.js';
+import { MiExpression } from '@/models/Expression.js';
+import { MiExpressionPack } from '@/models/ExpressionPack.js';
+import { MiExpressionPackVersion } from '@/models/ExpressionPackVersion.js';
+import { MiExpressionPackVersionItem } from '@/models/ExpressionPackVersionItem.js';
+import { MiExpressionPackVersionEmoji } from '@/models/ExpressionPackVersionEmoji.js';
+import { MiExpressionPackSubscription } from '@/models/ExpressionPackSubscription.js';
+import { MiExpressionPackVersionRead } from '@/models/ExpressionPackVersionRead.js';
+import { MiExpressionCode } from '@/models/ExpressionCode.js';
+import { MiContractVersion } from '@/models/ContractVersion.js';
+import { MiExpressionChecklistVersion } from '@/models/ExpressionChecklistVersion.js';
+import { MiExpressionReviewerRecord } from '@/models/ExpressionReview.js';
+import { MiExpressionRequestRegulation } from '@/models/ExpressionRequest.js';
+import { MiExpressionRequestRegulationVersion } from '@/models/ExpressionRequest.js';
+import { MiExpressionDiscussionPost } from '@/models/ExpressionDiscussion.js';
 import { MiFollowing } from '@/models/Following.js';
 import { MiFollowRequest } from '@/models/FollowRequest.js';
 import { MiGalleryLike } from '@/models/GalleryLike.js';
@@ -236,6 +250,20 @@ export const entities = [
 	MiPoll,
 	MiPollVote,
 	MiEmoji,
+	MiExpression,
+	MiExpressionPack,
+	MiExpressionPackVersion,
+	MiExpressionPackVersionItem,
+	MiExpressionPackVersionEmoji,
+	MiExpressionPackSubscription,
+	MiExpressionPackVersionRead,
+	MiExpressionCode,
+	MiContractVersion,
+	MiExpressionChecklistVersion,
+	MiExpressionReviewerRecord,
+	MiExpressionRequestRegulation,
+	MiExpressionRequestRegulationVersion,
+	MiExpressionDiscussionPost,
 	MiHashtag,
 	MiSwSubscription,
 	MiSystemAccount,

@@ -511,7 +511,7 @@ describe('Orphan note eviction', () => {
 		expect(await noteRelationsRepository.existsBy({ childId: localParent.id, parentId: top.id, kind: 0 })).toBe(true);
 		expect((await getNote(localParent.id)).json()).toMatchObject({ id: `${config.url}/notes/${localParent.id}`, type: 'Tombstone' });
 
-		const late = await noteCreateService.create(remote, { text: 'late', replyFormerId: localParent.id, uri: uniqueUri(), apMentions: [], apHashtags: [], apEmojis: [] }, true);
+		const late = await noteCreateService.create(remote, { text: 'late', replyFormerId: localParent.id, uri: uniqueUri(), apMentions: [], apHashtags: [], apEmojis: {} }, true);
 
 		expect(late.replyId).toBe(localParent.id);
 		expect(late.threadId).toBe(top.id);
@@ -674,7 +674,7 @@ describe('Orphan note eviction', () => {
 		}
 
 		const { formerId } = await apDbResolverService.getNoteReferenceFromApId(`${config.url}/notes/${localReplyReply.id}`);
-		const late = await noteCreateService.create(remote, { text: 'late', replyFormerId: formerId, uri: uniqueUri(), apMentions: [], apHashtags: [], apEmojis: [] }, true);
+		const late = await noteCreateService.create(remote, { text: 'late', replyFormerId: formerId, uri: uniqueUri(), apMentions: [], apHashtags: [], apEmojis: {} }, true);
 
 		expect(late.replyId).toBe(localReplyReply.id);
 		expect(late.threadId).toBe(localReplyReply.id);
@@ -980,7 +980,7 @@ describe('Orphan note eviction', () => {
 
 			await afterFirstQuery(/ FOR UPDATE$/, async runner => {
 				const evictionPid = await backendPid(runner);
-				creations.push(noteCreateService.create(user, { ...data(parent), uri: user.host != null ? uniqueUri() : null, apMentions: [], apHashtags: [], apEmojis: [] }, true).finally(() => settled = true));
+				creations.push(noteCreateService.create(user, { ...data(parent), uri: user.host != null ? uniqueUri() : null, apMentions: [], apHashtags: [], apEmojis: {} }, true).finally(() => settled = true));
 				await waitUntil(async () => settled || await blockedBy(evictionPid, / FROM "note" WHERE "id" IN \(.*\) ORDER BY "id" FOR KEY SHARE$/));
 				expect(settled).toBe(false);
 			}, async () => {
@@ -1023,7 +1023,7 @@ describe('Orphan note eviction', () => {
 			try {
 				await gate.query('SELECT pg_advisory_lock($1)', [gateKey]);
 				const gatePid = await backendPid(gate);
-				const creating = noteCreateService.create(remote, { text: 'reply', reply: parent, uri: uniqueUri(), apMentions: [], apHashtags: [], apEmojis: [] }, true);
+				const creating = noteCreateService.create(remote, { text: 'reply', reply: parent, uri: uniqueUri(), apMentions: [], apHashtags: [], apEmojis: {} }, true);
 				const creatorPid = await waitUntil(() => blockedPid(gatePid, /^INSERT INTO "note_relation"/));
 				let result: Awaited<ReturnType<typeof clean>> | undefined;
 				const cleaning = clean().then(cleaned => result = cleaned);

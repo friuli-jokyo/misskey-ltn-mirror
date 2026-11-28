@@ -15,6 +15,7 @@ import { AnnouncementEntityService } from '@/core/entities/AnnouncementEntitySer
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { QueueService } from '@/core/QueueService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class AnnouncementService implements OnModuleInit {
@@ -33,6 +34,7 @@ export class AnnouncementService implements OnModuleInit {
 		private moderationLogService: ModerationLogService,
 		private announcementEntityService: AnnouncementEntityService,
 		private queueService: QueueService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -92,6 +94,7 @@ export class AnnouncementService implements OnModuleInit {
 			updatedAt: null,
 			title: values.title,
 			text: values.text,
+			emojiIds: await this.customEmojiService.resolveTextEmojiIds(moderator?.id ?? null, [values.title, values.text]),
 			imageUrl: values.imageUrl || null,
 			icon: values.icon,
 			display: values.display,
@@ -156,6 +159,9 @@ export class AnnouncementService implements OnModuleInit {
 				updatedAt: new Date(),
 				title: values.title,
 				text: values.text,
+				...(values.title !== undefined || values.text !== undefined ? {
+					emojiIds: await this.customEmojiService.resolveTextEmojiIds(moderator?.id ?? null, [values.title ?? announcement.title, values.text ?? announcement.text]),
+				} : {}),
 				/* eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- 空の文字列の場合、nullを渡すようにするため */
 				imageUrl: values.imageUrl || null,
 				display: values.display,

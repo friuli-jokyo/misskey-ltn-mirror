@@ -13,6 +13,7 @@ export type SearchIndexItem = {
 	keywords: string[];
 	texts: string[];
 	icon?: string;
+	prefKeys?: string[];
 };
 
 export function genSearchIndexes(generated: GeneratedSearchIndexItem[]): SearchIndexItem[] {

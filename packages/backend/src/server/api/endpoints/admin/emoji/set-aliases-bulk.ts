@@ -6,6 +6,7 @@
 import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+import { ApiError } from '../../../error.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -13,6 +14,14 @@ export const meta = {
 	requireCredential: true,
 	requiredRolePolicy: 'canManageCustomEmojis',
 	kind: 'write:admin:emoji',
+
+	errors: {
+		expressionNotInCurrentVersion: {
+			message: 'The emoji is not in the current version of its pack.',
+			code: 'EXPRESSION_NOT_IN_CURRENT_VERSION',
+			id: '7a654993-1c56-47a3-be0b-3a22cd9e2826',
+		},
+	},
 } as const;
 
 export const paramDef = {
@@ -34,7 +43,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
-			await this.customEmojiService.setAliasesBulk(ps.ids, ps.aliases);
+			const error = await this.customEmojiService.setAliasesBulk(ps.ids, ps.aliases);
+			if (error != null) throw new ApiError(meta.errors.expressionNotInCurrentVersion);
 		});
 	}
 }

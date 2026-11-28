@@ -4,12 +4,15 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import type { EmojisRepository } from '@/models/_.js';
 import type { MiEmoji } from '@/models/Emoji.js';
 import { QueryService } from '@/core/QueryService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { DI } from '@/di-symbols.js';
 import { EmojiEntityService } from '@/core/entities/EmojiEntityService.js';
+import { fetchEmojiPlacements } from '@/misc/expression.js';
 //import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 
 export const meta = {
@@ -45,8 +48,13 @@ export const paramDef = {
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
+		@Inject(DI.db)
+		private db: DataSource,
+
 		@Inject(DI.emojisRepository)
 		private emojisRepository: EmojisRepository,
+
+		private customEmojiService: CustomEmojiService,
 
 		private emojiEntityService: EmojiEntityService,
 		private queryService: QueryService,
@@ -62,24 +70,28 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				//const emojis = await q.limit(ps.limit).getMany();
 
 				emojis = await q.getMany();
+				const placements = await fetchEmojiPlacements(this.db, emojis.map(x => x.id));
+				const contentOf = (emoji: MiEmoji) => this.customEmojiService.contentOf(emoji, placements.get(emoji.id) ?? null);
 				const queryarry = ps.query.match(/\:([a-z0-9_]*)\:/g);
 
 				if (queryarry) {
 					emojis = emojis.filter(emoji =>
-						queryarry.includes(`:${emoji.name}:`),
+						queryarry.includes(`:${contentOf(emoji).name}:`),
 					);
 				} else {
-					emojis = emojis.filter(emoji =>
-						emoji.name.includes(ps.query!) ||
-						emoji.aliases.some(a => a.includes(ps.query!)) ||
-						emoji.category?.includes(ps.query!));
+					emojis = emojis.filter(emoji => {
+						const content = contentOf(emoji);
+						return content.name.includes(ps.query!) ||
+							content.aliases.some(a => a.includes(ps.query!)) ||
+							content.category?.includes(ps.query!);
+					});
 				}
 				emojis.splice(ps.limit + 1);
 			} else {
 				emojis = await q.limit(ps.limit).getMany();
 			}
 
-			return this.emojiEntityService.packDetailedMany(emojis);
+			return this.emojiEntityService.packDetailedForModerationMany(emojis);
 		});
 	}
 }

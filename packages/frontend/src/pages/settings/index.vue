@@ -49,6 +49,7 @@ import { definePage, provideMetadataReceiver, provideReactiveMetadata } from '@/
 import * as os from '@/os.js';
 import { useRouter } from '@/router.js';
 import { enableAutoBackup, getPreferencesProfileMenu } from '@/preferences/utility.js';
+import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { signout } from '@/signout.js';
 import { genSearchIndexes } from '@/utility/inapp-search.js';
@@ -83,7 +84,14 @@ function skipAutoBackup() {
 	store.set('showPreferencesAutoCloudBackupSuggestion', false);
 }
 
-const menuDef = computed<SuperMenuDef[]>(() => [{
+const menuDef = computed<SuperMenuDef[]>(() => [...(prefer.pendingChanges.value.length > 0 ? [{
+	items: [{
+		icon: 'ti ti-adjustments-alt',
+		text: i18n.ts.modified,
+		to: '/settings/preference-changes',
+		active: currentPage.value?.route.name === 'preference-changes',
+	}],
+}] : []), {
 	items: [{
 		icon: 'ti ti-user',
 		text: i18n.ts.profile,

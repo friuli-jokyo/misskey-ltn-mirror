@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <MkTooltip ref="tooltip" :showing="showing" :anchorElement="anchorElement" :maxWidth="340" @closed="emit('closed')">
 	<div :class="$style.root">
 		<MkReactionIcon :reaction="reaction" :class="$style.icon" :noStyle="true"/>
-		<div :class="$style.name">{{ reaction.replace('@.', '') }}</div>
+		<div :class="$style.name">{{ toWrittenEmojiKey(reaction.replace('@.', '')) }}</div>
 	</div>
 </MkTooltip>
 </template>
@@ -16,6 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { } from 'vue';
 import MkTooltip from './MkTooltip.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
+import { toWrittenEmojiKey } from '@/custom-emojis.js';
 
 defineProps<{
 	showing: boolean;
@@ -35,9 +36,9 @@ const emit = defineEmits<{
 
 .icon {
 	display: block;
-	width: 60px;
-	max-height: 60px;
-	font-size: 60px; // unicodeな絵文字についてはwidthが効かないため
+	height: 60px !important;
+	max-width: 100%;
+	font-size: 60px;
 	margin: 0 auto;
 	object-fit: contain;
 }

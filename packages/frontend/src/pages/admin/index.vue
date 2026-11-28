@@ -122,6 +122,16 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/admin/roles',
 		active: currentPage.value?.route.name === 'roles',
 	}, {
+		icon: 'ti ti-file-certificate',
+		text: i18n.ts._contract.title,
+		to: '/admin/contracts',
+		active: currentPage.value?.route.name === 'contracts',
+	}, {
+		icon: 'ti ti-checklist',
+		text: i18n.ts._expressionPack.checklist,
+		to: '/admin/expression-checklist',
+		active: currentPage.value?.route.name === 'expressionChecklist',
+	}, {
 		icon: 'ti ti-icons',
 		text: i18n.ts.customEmojis,
 		to: '/admin/emojis',

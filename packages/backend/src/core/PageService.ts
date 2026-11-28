@@ -20,6 +20,7 @@ import { IdService } from '@/core/IdService.js';
 import type { MiUser } from '@/models/User.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 export interface PageBody {
 	title: string;
@@ -52,6 +53,7 @@ export class PageService {
 		private roleService: RoleService,
 		private moderationLogService: ModerationLogService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -76,6 +78,7 @@ export class PageService {
 			name: body.name,
 			summary: body.summary,
 			content: body.content,
+			emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, this.collectTexts(body.title, body.summary, body.content)),
 			variables: body.variables,
 			script: body.script,
 			eyeCatchingImageId: body.eyeCatchingImage ? body.eyeCatchingImage.id : null,
@@ -133,6 +136,11 @@ export class PageService {
 				name: body.name,
 				summary: body.summary === undefined ? page.summary : body.summary,
 				content: body.content,
+				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, this.collectTexts(
+					body.title ?? page.title,
+					body.summary === undefined ? page.summary : body.summary,
+					body.content ?? page.content,
+				)),
 				variables: body.variables,
 				script: body.script,
 				alignCenter: body.alignCenter,
@@ -193,6 +201,24 @@ export class PageService {
 				await transaction.decrement(MiNote, { id: In(referencedNotes) }, 'pageCount', 1);
 			}
 		});
+	}
+
+	collectTexts(title: string, summary: string | null, content: MiPage['content']): string[] {
+		const texts = [title, summary ?? ''];
+		const recursiveCollect = (content: unknown[]) => {
+			for (const contentElement of content) {
+				if (typeof contentElement !== 'object' || contentElement === null || !('type' in contentElement)) continue;
+				if (contentElement.type === 'text' && 'text' in contentElement && typeof contentElement.text === 'string') {
+					texts.push(contentElement.text);
+				}
+				if (contentElement.type === 'section') {
+					if ('title' in contentElement && typeof contentElement.title === 'string') texts.push(contentElement.title);
+					if ('children' in contentElement && Array.isArray(contentElement.children)) recursiveCollect(contentElement.children);
+				}
+			}
+		};
+		recursiveCollect(content);
+		return texts;
 	}
 
 	collectReferencedNotes(content: MiPage['content']): string[] {

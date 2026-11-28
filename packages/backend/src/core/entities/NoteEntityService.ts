@@ -202,7 +202,7 @@ export class NoteEntityService implements OnModuleInit {
 	}
 
 	@bindThis
-	private async populatePoll(note: MiNote, meId: MiUser['id'] | null) {
+	private async populatePoll(note: Pick<MiNote, 'id'>, meId: MiUser['id'] | null) {
 		const poll = await this.pollsRepository.findOneByOrFail({ noteId: note.id });
 		const choices = poll.choices.map(c => ({
 			text: c,
@@ -241,13 +241,26 @@ export class NoteEntityService implements OnModuleInit {
 	}
 
 	@bindThis
+	public async withMyPollVotes(note: Packed<'Note'>, meId: MiUser['id'] | null): Promise<Packed<'Note'>> {
+		const [poll, renote, reply] = await Promise.all([
+			note.poll ? this.populatePoll(note, meId) : note.poll,
+			note.renote ? this.withMyPollVotes(note.renote, meId) : note.renote,
+			note.reply ? this.withMyPollVotes(note.reply, meId) : note.reply,
+		]);
+
+		if (poll === note.poll && renote === note.renote && reply === note.reply) return note;
+
+		return { ...note, poll, renote, reply };
+	}
+
+	@bindThis
 	public async populateMyReaction(note: { id: MiNote['id']; reactions: MiNote['reactions']; reactionAndUserPairCache?: MiNote['reactionAndUserPairCache']; }, meId: MiUser['id'], _hint_?: {
 		myReactions: Map<MiNote['id'], string | null>;
 	}) {
 		if (_hint_?.myReactions) {
 			const reaction = _hint_.myReactions.get(note.id);
 			if (reaction) {
-				return this.reactionService.convertLegacyReaction(reaction);
+				return await this.reactionService.toIdReaction(reaction);
 			} else {
 				return undefined;
 			}
@@ -258,7 +271,7 @@ export class NoteEntityService implements OnModuleInit {
 		if (note.reactionAndUserPairCache && reactionsCount <= note.reactionAndUserPairCache.length) {
 			const pair = note.reactionAndUserPairCache.find(p => p.startsWith(meId));
 			if (pair) {
-				return this.reactionService.convertLegacyReaction(pair.split('/')[1]);
+				return await this.reactionService.toIdReaction(pair.split('/')[1]);
 			} else {
 				return undefined;
 			}
@@ -275,7 +288,7 @@ export class NoteEntityService implements OnModuleInit {
 		});
 
 		if (reaction) {
-			return this.reactionService.convertLegacyReaction(reaction.reaction);
+			return await this.reactionService.toIdReaction(reaction.reaction);
 		}
 
 		return undefined;
@@ -398,7 +411,7 @@ export class NoteEntityService implements OnModuleInit {
 			: this.meta.enableReactionsBuffering
 				? await this.reactionsBufferingService.get(note.id)
 				: { deltas: {}, pairs: [] };
-		const reactions = this.reactionService.convertLegacyReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions.deltas ?? {}));
+		const reactions = await this.reactionService.toIdReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions.deltas ?? {}));
 
 		const reactionAndUserPairCache = note.reactionAndUserPairCache.concat(bufferedReactions.pairs.map(x => x.join('/')));
 
@@ -415,7 +428,7 @@ export class NoteEntityService implements OnModuleInit {
 			: null;
 
 		const reactionEmojiNames = Object.keys(reactions)
-			.filter(x => x.startsWith(':') && x.includes('@') && !x.includes('@.')) // リモートカスタム絵文字のみ
+			.filter(x => x.startsWith(':') && ((x.includes('@') && !x.includes('@.')) || x.startsWith(':_')))
 			.map(x => this.reactionService.decodeReaction(x).reaction.replaceAll(':', ''));
 		const packedFiles = options?._hint_?.packedFiles;
 		const packedUsers = options?._hint_?.packedUsers;
@@ -436,8 +449,12 @@ export class NoteEntityService implements OnModuleInit {
 			reactionCount: Object.values(reactions).reduce((a, b) => a + b, 0),
 			reactions: reactions,
 			reactionEmojis: this.customEmojiService.populateEmojis(reactionEmojiNames, host),
-			reactionAndUserPairCache: opts.withReactionAndUserPairCache ? reactionAndUserPairCache : undefined,
-			emojis: host != null ? this.customEmojiService.populateEmojis(note.emojis, host) : undefined,
+			reactionAndUserPairCache: opts.withReactionAndUserPairCache ? Promise.all(reactionAndUserPairCache.map(async pair => {
+				const [userId, reaction] = pair.split('/');
+				return `${userId}/${await this.reactionService.toIdReaction(reaction)}`;
+			})) : undefined,
+			emojis: this.customEmojiService.populateTextEmojis(note, host),
+			emojiIds: note.emojiIds ?? undefined,
 			tags: note.tags.length > 0 ? note.tags : undefined,
 			fileIds: note.fileIds,
 			files: packedFiles != null ? this.packAttachedFiles(note.fileIds, packedFiles) : this.driveFileEntityService.packManyByIds(note.fileIds),
@@ -588,6 +605,7 @@ export class NoteEntityService implements OnModuleInit {
 		}
 
 		await this.customEmojiService.prefetchEmojis(this.aggregateNoteEmojis(notes));
+		await this.customEmojiService.getEmojisByIds(this.aggregateNoteEmojiIds(notes));
 		const fileIds = notes.map(n => [n.fileIds, n.renote?.fileIds, n.reply?.fileIds]).flat(2).filter(x => x != null);
 		const packedFiles = fileIds.length > 0 ? await this.driveFileEntityService.packManyByIdsMap(fileIds) : new Map();
 		const users = [
@@ -607,6 +625,21 @@ export class NoteEntityService implements OnModuleInit {
 				packedUsers,
 			},
 		})));
+	}
+
+	@bindThis
+	public aggregateNoteEmojiIds(notes: MiNote[]): string[] {
+		const ids: string[] = [];
+		const add = (entity: { emojiIds: Record<string, string> | null } | null | undefined) => {
+			if (entity?.emojiIds != null) ids.push(...Object.values(entity.emojiIds));
+		};
+		for (const note of notes) {
+			add(note);
+			add(note.user);
+			add(note.renote);
+			add(note.renote?.user);
+		}
+		return ids;
 	}
 
 	@bindThis
@@ -677,14 +710,14 @@ export class NoteEntityService implements OnModuleInit {
 
 		const bufferedReactionsMap = this.meta.enableReactionsBuffering ? await this.reactionsBufferingService.getMany(noteIds) : null;
 
-		const packings = notes.map(note => {
+		const packings = notes.map(async note => {
 			const bufferedReactions = bufferedReactionsMap?.get(note.id);
 			//const reactionAndUserPairCache = note.reactionAndUserPairCache.concat(bufferedReactions.pairs.map(x => x.join('/')));
 
-			const reactions = this.reactionService.convertLegacyReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions?.deltas ?? {}));
+			const reactions = await this.reactionService.toIdReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions?.deltas ?? {}));
 
 			const reactionEmojiNames = Object.keys(reactions)
-				.filter(x => x.startsWith(':') && x.includes('@') && !x.includes('@.')) // リモートカスタム絵文字のみ
+				.filter(x => x.startsWith(':') && ((x.includes('@') && !x.includes('@.')) || x.startsWith(':_')))
 				.map(x => this.reactionService.decodeReaction(x).reaction.replaceAll(':', ''));
 
 			return this.customEmojiService.populateEmojis(reactionEmojiNames, note.userHost).then(reactionEmojis => ({

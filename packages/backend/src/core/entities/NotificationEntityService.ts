@@ -7,7 +7,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { FollowRequestsRepository, NotesRepository, MiUser, UsersRepository } from '@/models/_.js';
+import type { ExpressionPacksRepository, FollowRequestsRepository, NotesRepository, MiUser, UsersRepository } from '@/models/_.js';
 import { awaitAll } from '@/misc/prelude/await-all.js';
 import type { MiGroupedNotification, MiNotification } from '@/models/Notification.js';
 import type { MiNote } from '@/models/Note.js';
@@ -21,6 +21,7 @@ import type { OnModuleInit } from '@nestjs/common';
 import type { UserEntityService } from './UserEntityService.js';
 import type { NoteEntityService } from './NoteEntityService.js';
 import type { QueryService } from '../QueryService.js';
+import type { ReactionService } from '@/core/ReactionService.js';
 
 const NOTE_REQUIRED_NOTIFICATION_TYPES = new Set([
 	'note',
@@ -42,6 +43,7 @@ export class NotificationEntityService implements OnModuleInit {
 	private roleEntityService: RoleEntityService;
 	private chatEntityService: ChatEntityService;
 	private queryService: QueryService;
+	private reactionService: ReactionService;
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -55,6 +57,9 @@ export class NotificationEntityService implements OnModuleInit {
 		@Inject(DI.followRequestsRepository)
 		private followRequestsRepository: FollowRequestsRepository,
 
+		@Inject(DI.expressionPacksRepository)
+		private expressionPacksRepository: ExpressionPacksRepository,
+
 		private cacheService: CacheService,
 	) {
 	}
@@ -65,6 +70,7 @@ export class NotificationEntityService implements OnModuleInit {
 		this.roleEntityService = this.moduleRef.get('RoleEntityService');
 		this.chatEntityService = this.moduleRef.get('ChatEntityService');
 		this.queryService = this.moduleRef.get('QueryService');
+		this.reactionService = this.moduleRef.get('ReactionService');
 	}
 
 	/**
@@ -113,7 +119,7 @@ export class NotificationEntityService implements OnModuleInit {
 					: await this.userEntityService.pack(reaction.userId, { id: meId });
 				return {
 					user,
-					reaction: reaction.reaction,
+					reaction: await this.reactionService.toIdReaction(reaction.reaction),
 				};
 			}))).filter(r => r.user != null);
 			// if all users have been deleted, don't show this notification
@@ -159,6 +165,12 @@ export class NotificationEntityService implements OnModuleInit {
 			return null;
 		}
 
+		const needsPack = notification.type === 'expressionReview' || notification.type === 'expressionRequest';
+		const pack = needsPack ? await this.expressionPacksRepository.findOneBy({ id: notification.packId }) : undefined;
+		if (needsPack && !pack) {
+			return null;
+		}
+
 		const needsChatRoomInvitation = notification.type === 'chatRoomInvitationReceived';
 		const chatRoomInvitation = needsChatRoomInvitation ? await this.chatEntityService.packRoomInvitation(notification.invitationId, { id: meId }).catch(() => null) : undefined;
 		// if the invitation has been deleted, don't show this notification
@@ -174,10 +186,23 @@ export class NotificationEntityService implements OnModuleInit {
 			...(userIfNeed != null ? { user: userIfNeed } : {}),
 			...(noteIfNeed != null ? { note: noteIfNeed } : {}),
 			...(notification.type === 'reaction' ? {
-				reaction: notification.reaction,
+				reaction: await this.reactionService.toIdReaction(notification.reaction),
 			} : {}),
 			...(notification.type === 'roleAssigned' ? {
 				role: role,
+			} : {}),
+			...(notification.type === 'expressionReview' ? {
+				packId: notification.packId,
+				packName: pack!.name,
+				versionId: notification.versionId,
+				event: notification.event,
+				...(notification.status != null ? { status: notification.status } : {}),
+			} : {}),
+			...(notification.type === 'expressionRequest' ? {
+				packId: notification.packId,
+				packName: pack!.name,
+				requestId: notification.requestId,
+				event: notification.event,
 			} : {}),
 			...(notification.type === 'chatRoomInvitationReceived' ? {
 				invitation: chatRoomInvitation,

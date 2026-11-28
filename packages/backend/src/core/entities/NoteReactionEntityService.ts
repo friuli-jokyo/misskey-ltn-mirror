@@ -63,7 +63,7 @@ export class NoteReactionEntityService implements OnModuleInit {
 			id: reaction.id,
 			createdAt: this.idService.parse(reaction.id).date.toISOString(),
 			user: hints?.packedUser ?? await this.userEntityService.pack(reaction.user ?? reaction.userId, me),
-			type: this.reactionService.convertLegacyReaction(reaction.reaction),
+			type: await this.reactionService.toIdReaction(reaction.reaction),
 		};
 	}
 
@@ -99,7 +99,7 @@ export class NoteReactionEntityService implements OnModuleInit {
 			id: reaction.id,
 			createdAt: this.idService.parse(reaction.id).date.toISOString(),
 			user: hints?.packedUser ?? await this.userEntityService.pack(reaction.user ?? reaction.userId, me),
-			type: this.reactionService.convertLegacyReaction(reaction.reaction),
+			type: await this.reactionService.toIdReaction(reaction.reaction),
 			note: await this.noteEntityService.pack(reaction.note ?? reaction.noteId, me),
 		};
 	}

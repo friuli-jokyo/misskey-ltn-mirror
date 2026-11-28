@@ -506,6 +506,16 @@ export class DriveService {
 			ext ?? info.type.ext,
 		);
 
+		const folder = folderId
+			? await this.driveFoldersRepository.findOneBy({
+				id: folderId,
+				userId: user ? user.id : IsNull(),
+			})
+			: null;
+		if (folderId && folder == null) {
+			throw new IdentifiableError('b9adda75-abe9-4c6d-bf12-b5575833960d', 'No such folder.');
+		}
+
 		if (user && !force) {
 		// Check if there is a file with the same hash
 			const md5Lookup = await this.driveFileMd5sRepository.findOneBy({
@@ -578,21 +588,6 @@ export class DriveService {
 		}
 		//#endregion
 
-		const fetchFolder = async () => {
-			if (!folderId) {
-				return null;
-			}
-
-			const driveFolder = await this.driveFoldersRepository.findOneBy({
-				id: folderId,
-				userId: user ? user.id : IsNull(),
-			});
-
-			if (driveFolder == null) throw new Error('folder-not-found');
-
-			return driveFolder;
-		};
-
 		const properties: {
 			width?: number;
 			height?: number;
@@ -608,8 +603,6 @@ export class DriveService {
 		}
 
 		const profile = user ? await this.userProfilesRepository.findOneBy({ userId: user.id }) : null;
-
-		const folder = await fetchFolder();
 
 		let file = new MiDriveFile();
 		file.id = this.idService.gen();
@@ -785,7 +778,22 @@ export class DriveService {
 	}
 
 	@bindThis
+	public async isLockedByExpression(fileId: MiDriveFile['id']): Promise<boolean> {
+		const [{ locked }]: { locked: boolean }[] = await this.driveFilesRepository.query(`
+			SELECT EXISTS (
+				SELECT 1 FROM "emoji" "e"
+				JOIN "expression_pack_version_item" "i" ON "i"."expressionId" = "e"."id"
+				JOIN "expression_pack_version" "v" ON "v"."id" = "i"."versionId"
+				WHERE "e"."fileId" = $1 AND "v"."status" IN ('wip', 'pending', 'qualified')
+			) AS "locked"
+		`, [fileId]);
+		return locked;
+	}
+
+	@bindThis
 	public async deleteFile(file: MiDriveFile, isExpired = false, deleter?: MiUser) {
+		if (await this.isLockedByExpression(file.id)) return;
+
 		if (file.storedInternal) {
 			this.internalStorageService.del(file.accessKey!);
 
@@ -813,6 +821,8 @@ export class DriveService {
 
 	@bindThis
 	public async deleteFileSync(file: MiDriveFile, isExpired = false, deleter?: MiUser) {
+		if (await this.isLockedByExpression(file.id)) return;
+
 		if (file.storedInternal) {
 			this.internalStorageService.del(file.accessKey!);
 

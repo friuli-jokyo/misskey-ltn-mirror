@@ -14,6 +14,11 @@ export class MiPage {
 	@PrimaryColumn(id())
 	public id: string;
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Index()
 	@Column('timestamp with time zone', {
 		comment: 'The updated date of the Page.',

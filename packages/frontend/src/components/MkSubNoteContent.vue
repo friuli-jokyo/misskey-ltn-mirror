@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span v-if="note.isHidden" style="opacity: 0.5">({{ i18n.ts.private }})</span>
 		<span v-if="note.deletedAt" style="opacity: 0.5">({{ i18n.ts.deletedNote }})</span>
 		<MkA v-if="note.replyId" :class="$style.reply" :to="`/notes/${note.replyId}`"><i class="ti ti-arrow-back-up"></i></MkA>
-		<Mfm v-if="note.text" :text="note.text" :author="note.user" :nyaize="'respect'" :emojiUrls="note.emojis"/>
+		<Mfm v-if="note.text" :text="note.text" :author="note.user" :nyaize="'respect'" :emojiUrls="note.emojis" :emojiIds="note.emojiIds"/>
 		<MkA v-if="note.renoteId" :class="$style.rp" :to="`/notes/${note.renoteId}`">RN: ...</MkA>
 	</div>
 	<details v-if="note.files && note.files.length > 0">
@@ -24,15 +24,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:expiresAt="note.poll.expiresAt"
 			:choices="note.poll.choices"
 			:author="note.user"
-			:emojiUrls="note.emojis"
+			:emojiUrls="note.emojis" :emojiIds="note.emojiIds"
 		/>
 	</details>
 	<MkA v-if="note.hasPoll && note.poll == null" :to="`/notes/${note.id}`">({{ i18n.ts.poll }})</MkA>
-	<button v-if="isLong && collapsed" :class="$style.fade" class="_button" @click="collapsed = false">
-		<span :class="$style.fadeLabel">{{ i18n.ts.showMore }}</span>
-	</button>
-	<button v-else-if="isLong && !collapsed" :class="$style.showLess" class="_button" @click="collapsed = true">
-		<span :class="$style.showLessLabel">{{ i18n.ts.showLess }}</span>
+	<button v-if="isLong" :class="[collapsed ? $style.fade : $style.showLess, { [$style.collapseButtonDisabled]: !isLong }]" class="_button" @click="collapsed = !collapsed">
+		<span :class="collapsed ? $style.fadeLabel : $style.showLessLabel">{{ collapsed ? i18n.ts.showMore : i18n.ts.showLess }}</span>
 	</button>
 </div>
 </template>
@@ -123,5 +120,13 @@ watch(() => props.note, value => {
 	font-size: 0.8em;
 	border-radius: 999px;
 	box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
+}
+
+.collapseButtonDisabled {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: clip;
+	visibility: hidden;
 }
 </style>

@@ -520,6 +520,64 @@ describe('ActivityPub', () => {
 		});
 	});
 
+	describe('Emoji tags', () => {
+		function emojiTag(name: string, id: string | undefined, url: string): IObject {
+			return {
+				type: 'Emoji',
+				id,
+				name: `:${name}:`,
+				updated: '2026-01-01T00:00:00.000Z',
+				icon: { type: 'Image', url },
+			} as IObject;
+		}
+
+		test('同じ URI と画像なら同じ絵文字になる', async () => {
+			const host = 'emoji-same.example';
+			const [a] = await noteService.extractEmojis([emojiTag('foo', `https://${host}/emojis/1`, `https://${host}/1.png`)], host);
+			const [b] = await noteService.extractEmojis([emojiTag('foo', `https://${host}/emojis/1`, `https://${host}/1.png`)], host);
+			assert.strictEqual(b.id, a.id);
+		});
+
+		test('同じ URI でも画像が変わったら別の絵文字になり、前のものは残る', async () => {
+			const host = 'emoji-changed.example';
+			const [a] = await noteService.extractEmojis([emojiTag('foo', `https://${host}/emojis/1`, `https://${host}/1.png`)], host);
+			const [b] = await noteService.extractEmojis([emojiTag('foo', `https://${host}/emojis/1`, `https://${host}/2.png`)], host);
+			assert.notStrictEqual(b.id, a.id);
+			assert.strictEqual(b.originalUrl, `https://${host}/2.png`);
+			const [again] = await noteService.extractEmojis([emojiTag('foo', `https://${host}/emojis/1`, `https://${host}/1.png`)], host);
+			assert.strictEqual(again.id, a.id);
+		});
+
+		test('名前が変わっても URI と画像が同じなら同じ絵文字で、名前を書き換える', async () => {
+			const host = 'emoji-renamed.example';
+			const [a] = await noteService.extractEmojis([emojiTag('foo', `https://${host}/emojis/1`, `https://${host}/1.png`)], host);
+			const [b] = await noteService.extractEmojis([emojiTag('bar', `https://${host}/emojis/1`, `https://${host}/1.png`)], host);
+			assert.strictEqual(b.id, a.id);
+			assert.strictEqual(b.name, 'bar');
+		});
+
+		test('URI の無いものは名前と画像で見分ける', async () => {
+			const host = 'emoji-nouri.example';
+			const [a] = await noteService.extractEmojis([emojiTag('foo', undefined, `https://${host}/1.png`)], host);
+			const [b] = await noteService.extractEmojis([emojiTag('foo', undefined, `https://${host}/1.png`)], host);
+			const [c] = await noteService.extractEmojis([emojiTag('foo', undefined, `https://${host}/2.png`)], host);
+			assert.strictEqual(b.id, a.id);
+			assert.notStrictEqual(c.id, a.id);
+		});
+
+		test('_misskey_code があればその code で引けるようにし、本文を書き戻す対応を返す', async () => {
+			const host = 'emoji-code.example';
+			const tags = [
+				{ ...emojiTag('_9x1', `https://${host}/emojis/_9x1`, `https://${host}/1.png`), _misskey_code: 'fox' },
+				{ ...emojiTag('_9x2', `https://${host}/emojis/_9x2`, `https://${host}/2.png`), _misskey_code: '_bad' },
+				emojiTag('bird', `https://${host}/emojis/bird`, `https://${host}/3.png`),
+			] as IObject[];
+			const { emojiIds, renames } = await noteService.extractEmojiCodes(tags, host);
+			assert.deepStrictEqual(Object.keys(emojiIds).sort(), ['_9x2', 'bird', 'fox']);
+			assert.deepStrictEqual([...renames], [['_9x1', 'fox']]);
+		});
+	});
+
 	describe('JSON-LD', () => {
 		test('Compaction', async () => {
 			const jsonLd = jsonLdService.use();

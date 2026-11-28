@@ -5,13 +5,17 @@
 
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import * as Bull from 'bullmq';
+import * as Redis from 'ioredis';
+import { DataSource } from 'typeorm';
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import type Logger from '@/logger.js';
 import { bindThis } from '@/decorators.js';
 import { TelemetryService } from '@/core/telemetry/TelemetryService.js';
 import { CheckModeratorsActivityProcessorService } from '@/queue/processors/CheckModeratorsActivityProcessorService.js';
+import { TickExpressionReviewProcessorService } from './processors/TickExpressionReviewProcessorService.js';
 import { runQueueJob } from './queue-job-runner.js';
+import { PacedWorker, QueuePace, localRedisStatusPath, parseRedisServerInfo, readVoluntarySwitches } from './queue-pace.js';
 import { UserWebhookDeliverProcessorService } from './processors/UserWebhookDeliverProcessorService.js';
 import { SystemWebhookDeliverProcessorService } from './processors/SystemWebhookDeliverProcessorService.js';
 import { EndedPollNotificationProcessorService } from './processors/EndedPollNotificationProcessorService.js';
@@ -52,6 +56,7 @@ import { PartitionMigrationProcessorService } from './processors/PartitionMigrat
 import { TestJobProcessorService } from './processors/TestJobProcessorService.js';
 import { QueueLoggerService } from './QueueLoggerService.js';
 import { QUEUE, baseWorkerOptions } from './const.js';
+import type { PostgresDriver } from 'typeorm/driver/postgres/PostgresDriver.js';
 
 // ref. https://github.com/misskey-dev/misskey/pull/7635#issue-971097019
 function httpRelatedBackoff(attemptsMade: number) {
@@ -92,10 +97,27 @@ export class QueueProcessorService implements OnApplicationShutdown {
 	private objectStorageQueueWorker: Bull.Worker;
 	private endedPollNotificationQueueWorker: Bull.Worker;
 	private postScheduledNoteQueueWorker: Bull.Worker;
+	private queuePace: QueuePace;
+	private redisStatusPaths: string[] = [];
 
 	constructor(
 		@Inject(DI.config)
 		private config: Config,
+
+		@Inject(DI.db)
+		private db: DataSource,
+
+		@Inject(DI.redis)
+		private redisClient: Redis.Redis,
+
+		@Inject(DI.redisForPub)
+		private redisForPub: Redis.Redis,
+
+		@Inject(DI.redisForTimelines)
+		private redisForTimelines: Redis.Redis,
+
+		@Inject(DI.redisForReactions)
+		private redisForReactions: Redis.Redis,
 
 		private queueLoggerService: QueueLoggerService,
 		private telemetryService: TelemetryService,
@@ -133,6 +155,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		private archiveAnnouncementProcessorService: ArchiveAnnouncementProcessorService,
 		private bakeBufferedReactionsProcessorService: BakeBufferedReactionsProcessorService,
 		private checkModeratorsActivityProcessorService: CheckModeratorsActivityProcessorService,
+		private tickExpressionReviewProcessorService: TickExpressionReviewProcessorService,
 		private cleanProcessorService: CleanProcessorService,
 		private cleanRemoteNotesProcessorService: CleanRemoteNotesProcessorService,
 		private partitionMigrationProcessorService: PartitionMigrationProcessorService,
@@ -166,6 +189,14 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			};
 		}
 
+		const pool = (this.db.driver as PostgresDriver).master;
+		this.queuePace = new QueuePace({
+			threadSwitches: () => readVoluntarySwitches(`/proc/self/task/${process.pid}/status`),
+			redisSwitches: () => this.redisStatusPaths.map(path => readVoluntarySwitches(path)),
+			connectionWaiting: () => pool.waitingCount > 0,
+		});
+		pool.on('acquire', () => this.queuePace.notify());
+
 		// 以下の各 Worker はジョブの実処理全体を worker span で囲む。
 		//#region system
 		{
@@ -182,6 +213,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 					case 'clean': return this.cleanProcessorService.process();
 					case 'cleanRemoteNotes': return this.cleanRemoteNotesProcessorService.process(job);
 					case 'partitionMigration': return this.partitionMigrationProcessorService.process(job);
+					case 'tickExpressionReview': return this.tickExpressionReviewProcessorService.process();
 					default: throw new Error(`unrecognized job type ${job.name} for system`);
 				}
 			};
@@ -273,7 +305,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		{
 			const logger = this.logger.createSubLogger('deliver');
 
-			this.deliverQueueWorker = new Bull.Worker(QUEUE.DELIVER, (job) => {
+			this.deliverQueueWorker = new PacedWorker(QUEUE.DELIVER, (job) => {
 				return runQueueJob(
 					this.telemetryService,
 					'Queue: Deliver',
@@ -289,15 +321,10 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			}, {
 				...baseWorkerOptions(this.config, QUEUE.DELIVER),
 				autorun: false,
-				concurrency: this.config.deliverJobConcurrency ?? 128,
-				limiter: {
-					max: this.config.deliverJobPerSec ?? 128,
-					duration: 1000,
-				},
 				settings: {
 					backoffStrategy: httpRelatedBackoff,
 				},
-			});
+			}, this.queuePace);
 
 			this.deliverQueueWorker
 				.on('active', (job) => logger.debug(`active ${getJobInfo(job, true)} to=${job.data.to}`))
@@ -311,7 +338,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		{
 			const logger = this.logger.createSubLogger('inbox');
 
-			this.inboxQueueWorker = new Bull.Worker(QUEUE.INBOX, (job) => {
+			this.inboxQueueWorker = new PacedWorker(QUEUE.INBOX, (job) => {
 				return runQueueJob(
 					this.telemetryService,
 					'Queue: Inbox',
@@ -328,15 +355,10 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			}, {
 				...baseWorkerOptions(this.config, QUEUE.INBOX),
 				autorun: false,
-				concurrency: this.config.inboxJobConcurrency ?? 16,
-				limiter: {
-					max: this.config.inboxJobPerSec ?? 32,
-					duration: 1000,
-				},
 				settings: {
 					backoffStrategy: httpRelatedBackoff,
 				},
-			});
+			}, this.queuePace);
 
 			this.inboxQueueWorker
 				.on('active', (job) => logger.debug(`active ${getJobInfo(job, true)}`))
@@ -555,6 +577,15 @@ export class QueueProcessorService implements OnApplicationShutdown {
 
 	@bindThis
 	public async start(): Promise<void> {
+		const infos = await Promise.all([
+			this.redisClient.info('server'),
+			this.redisForPub.info('server'),
+			this.redisForTimelines.info('server'),
+			this.redisForReactions.info('server'),
+			this.deliverQueueWorker.backend.client.then(client => client.info()),
+		].map(info => info.catch(() => '')));
+		const servers = new Map(infos.map(parseRedisServerInfo).map(info => [info ? `${info.pid}:${info.port}` : '', info]));
+		this.redisStatusPaths = [...servers.values()].map(localRedisStatusPath).filter(path => path != null);
 		await Promise.all([
 			this.systemQueueWorker.run(),
 			this.dbQueueWorker.run(),

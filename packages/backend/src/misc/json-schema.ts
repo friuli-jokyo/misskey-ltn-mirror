@@ -28,6 +28,8 @@ import { packedInviteCodeSchema } from '@/models/json-schema/invite-code.js';
 import { packedPageBlockSchema, packedPageSchema } from '@/models/json-schema/page.js';
 import { packedNoteFavoriteSchema } from '@/models/json-schema/note-favorite.js';
 import { packedChannelSchema } from '@/models/json-schema/channel.js';
+import { packedContractVersionSchema } from '@/models/json-schema/contract.js';
+import { packedExpressionPackSchema, packedExpressionPackEmojiSchema, packedExpressionPackVersionSchema, packedExpressionChecklistSchema, packedExpressionRequestRegulationSchema, packedExpressionDiscussionPostSchema } from '@/models/json-schema/expression-pack.js';
 import { packedAntennaSchema } from '@/models/json-schema/antenna.js';
 import { packedClipSchema } from '@/models/json-schema/clip.js';
 import { packedFederationInstanceSchema } from '@/models/json-schema/federation-instance.js';
@@ -47,6 +49,8 @@ import { packedAnnouncementSchema } from '@/models/json-schema/announcement.js';
 import { packedSigninSchema } from '@/models/json-schema/signin.js';
 import {
 	packedRoleCondFormulaFollowersOrFollowingOrNotesSchema,
+	packedRoleCondFormulaExpressionReviewKappaSchema,
+	packedRoleCondFormulaExpressionReviewCountSchema,
 	packedRoleCondFormulaLogicsSchema,
 	packedRoleCondFormulaValueAssignedRoleSchema,
 	packedRoleCondFormulaValueCreatedSchema,
@@ -108,6 +112,13 @@ export const refs = {
 	Page: packedPageSchema,
 	PageBlock: packedPageBlockSchema,
 	Channel: packedChannelSchema,
+	ContractVersion: packedContractVersionSchema,
+	ExpressionPack: packedExpressionPackSchema,
+	ExpressionPackEmoji: packedExpressionPackEmojiSchema,
+	ExpressionPackVersion: packedExpressionPackVersionSchema,
+	ExpressionChecklist: packedExpressionChecklistSchema,
+	ExpressionRequestRegulation: packedExpressionRequestRegulationSchema,
+	ExpressionDiscussionPost: packedExpressionDiscussionPostSchema,
 	QueueCount: packedQueueCountSchema,
 	QueueMetrics: packedQueueMetricsSchema,
 	QueueJob: packedQueueJobSchema,
@@ -127,6 +138,8 @@ export const refs = {
 	RoleCondFormulaValueAssignedRole: packedRoleCondFormulaValueAssignedRoleSchema,
 	RoleCondFormulaValueCreated: packedRoleCondFormulaValueCreatedSchema,
 	RoleCondFormulaFollowersOrFollowingOrNotes: packedRoleCondFormulaFollowersOrFollowingOrNotesSchema,
+	RoleCondFormulaExpressionReviewKappa: packedRoleCondFormulaExpressionReviewKappaSchema,
+	RoleCondFormulaExpressionReviewCount: packedRoleCondFormulaExpressionReviewCountSchema,
 	RoleCondFormulaValue: packedRoleCondFormulaValueSchema,
 	RoleLite: packedRoleLiteSchema,
 	Role: packedRoleSchema,
@@ -177,7 +190,7 @@ export interface Schema extends OfSchema {
 	readonly nullable?: boolean;
 	readonly optional?: boolean;
 	readonly prefixItems?: ReadonlyArray<Schema>;
-	readonly items?: Schema;
+	readonly items?: Schema | false;
 	readonly unevaluatedItems?: Schema | boolean;
 	readonly properties?: Obj;
 	readonly required?: ReadonlyArray<Extract<keyof NonNullable<this['properties']>, string>>;

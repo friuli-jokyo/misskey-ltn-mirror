@@ -33,6 +33,7 @@ import { ClientServerService } from './web/ClientServerService.js';
 import { OpenApiServerService } from './api/openapi/OpenApiServerService.js';
 import { OAuth2ProviderService } from './oauth/OAuth2ProviderService.js';
 import { registerHttpAccessLog } from './http-access-log.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 const _dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -70,6 +71,7 @@ export class ServerService implements OnApplicationShutdown {
 		private globalEventService: GlobalEventService,
 		private loggerService: LoggerService,
 		private oauth2ProviderService: OAuth2ProviderService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 	}
@@ -184,10 +186,14 @@ export class ServerService implements OnApplicationShutdown {
 			const name = pathChunks.shift();
 			const host = pathChunks.pop();
 
-			const emoji = await this.emojisRepository.findOneBy({
-				// `@.` is the spec of ReactionService.decodeReaction
-				host: (host === undefined || host === '.') ? IsNull() : host,
-				name: name,
+			const byId = name?.startsWith('_') ? (await this.customEmojiService.getEmojisByIds([name.slice(1)])).get(name.slice(1)) : undefined;
+			const emoji = (byId != null && byId.host === ((host === undefined || host === '.') ? null : host) ? byId : null) ?? await this.emojisRepository.findOne({
+				where: {
+					// `@.` is the spec of ReactionService.decodeReaction
+					host: (host === undefined || host === '.') ? IsNull() : host,
+					name: name,
+				},
+				order: { id: 'DESC' },
 			});
 
 			reply.header('Content-Security-Policy', 'default-src \'none\'; style-src \'unsafe-inline\'');
@@ -245,7 +251,7 @@ export class ServerService implements OnApplicationShutdown {
 			reply.header('Cache-Control', 'public, max-age=86400');
 
 			if (this.meta.enableIdenticonGeneration) {
-				return await genIdenticon(request.params.x);
+				return genIdenticon(request.params.x);
 			} else {
 				return reply.redirect('/static-assets/avatar.png');
 			}

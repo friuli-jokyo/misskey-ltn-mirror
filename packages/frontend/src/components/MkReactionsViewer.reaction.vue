@@ -40,7 +40,7 @@ import MkReactionEffect from '@/components/MkReactionEffect.vue';
 import { i18n } from '@/i18n.js';
 import * as sound from '@/utility/sound.js';
 // import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { getUsableCustomEmoji, toWrittenEmojiKey } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
 import { noteEvents } from '@/composables/use-note-capture.js';
@@ -72,7 +72,7 @@ const emojiName = computed(() => getEmojiNameFromReaction(props.reaction));
 const isLocalCustomEmoji = computed(() => isLocalCustomEmojiReaction(props.reaction));
 
 const emoji = computed(() => {
-	return customEmojisMap.get(emojiName.value) ?? getUnicodeEmojiOrNull(props.reaction);
+	return getUsableCustomEmoji(emojiName.value) ?? getUnicodeEmojiOrNull(props.reaction);
 });
 
 const conspicuousScale = computed(() => {
@@ -80,11 +80,11 @@ const conspicuousScale = computed(() => {
 });
 
 const canToggle = computed(() => {
-	const emoji = isLocalCustomEmoji.value ? customEmojisMap.get(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
+	const emoji = isLocalCustomEmoji.value ? getUsableCustomEmoji(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
 
 	// TODO
 	//return $i != null && emoji != null && checkReactionPermissions($i, props.note, emoji);
-	return $i != null && emoji != null;
+	return $i != null && (emoji != null || (isLocalCustomEmoji.value && emojiName.value.startsWith('_')));
 });
 
 async function toggleReaction() {
@@ -132,7 +132,7 @@ async function toggleReaction() {
 						noteId: props.noteId,
 						reaction: props.reaction,
 					}).then(() => {
-						const emoji = customEmojisMap.get(emojiName.value);
+						const emoji = getUsableCustomEmoji(emojiName.value);
 						if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
 							return;
 						}
@@ -178,7 +178,7 @@ async function toggleReaction() {
 			noteId: props.noteId,
 			reaction: props.reaction,
 		}).then(() => {
-			const emoji = customEmojisMap.get(emojiName.value);
+			const emoji = getUsableCustomEmoji(emojiName.value);
 			if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
 				return;
 			}
@@ -222,7 +222,7 @@ async function menu(ev: PointerEvent) {
 			action: () => {
 				os.confirm({
 					type: 'question',
-					title: i18n.tsx.unmuteX({ x: isLocalCustomEmoji.value ? `:${emojiName.value}:` : props.reaction }),
+					title: i18n.tsx.unmuteX({ x: isLocalCustomEmoji.value ? toWrittenEmojiKey(`:${emojiName.value}:`) : props.reaction }),
 				}).then(({ canceled }) => {
 					if (canceled) return;
 					unmuteEmoji(props.reaction);
@@ -236,7 +236,7 @@ async function menu(ev: PointerEvent) {
 			action: () => {
 				os.confirm({
 					type: 'question',
-					title: i18n.tsx.muteX({ x: isLocalCustomEmoji.value ? `:${emojiName.value}:` : props.reaction }),
+					title: i18n.tsx.muteX({ x: isLocalCustomEmoji.value ? toWrittenEmojiKey(`:${emojiName.value}:`) : props.reaction }),
 				}).then(({ canceled }) => {
 					if (canceled) return;
 					muteEmoji(props.reaction);

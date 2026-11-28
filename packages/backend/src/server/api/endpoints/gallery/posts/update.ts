@@ -10,6 +10,7 @@ import type { DriveFilesRepository, GalleryPostsRepository } from '@/models/_.js
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import { GalleryPostEntityService } from '@/core/entities/GalleryPostEntityService.js';
 import { DI } from '@/di-symbols.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 export const meta = {
 	tags: ['gallery'],
@@ -60,6 +61,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private driveFilesRepository: DriveFilesRepository,
 
 		private galleryPostEntityService: GalleryPostEntityService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			let files: Array<MiDriveFile> | undefined;
@@ -77,6 +79,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				}
 			}
 
+			const current = ps.title !== undefined || ps.description !== undefined
+				? await this.galleryPostsRepository.findOneBy({ id: ps.postId, userId: me.id })
+				: null;
+
 			await this.galleryPostsRepository.update({
 				id: ps.postId,
 				userId: me.id,
@@ -84,6 +90,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				updatedAt: new Date(),
 				title: ps.title,
 				description: ps.description,
+				emojiIds: current != null ? await this.customEmojiService.resolveTextEmojiIds(me.id, [
+					ps.title !== undefined ? ps.title : current.title,
+					ps.description !== undefined ? ps.description : current.description,
+				]) : undefined,
 				isSensitive: ps.isSensitive,
 				fileIds: files ? files.map(file => file.id) : undefined,
 			});

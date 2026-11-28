@@ -13,6 +13,7 @@ import type { Config } from '@/config.js';
 import type { MiLocalUser, MiRemoteUser } from '@/models/User.js';
 import { MiUser } from '@/models/User.js';
 import { truncate } from '@/misc/truncate.js';
+import { rewriteEmojiCodes } from '@/misc/rewrite-emoji-codes.js';
 import type { CacheService } from '@/core/CacheService.js';
 import { normalizeTag } from '@/misc/normalize-tag.js';
 import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js';
@@ -358,11 +359,10 @@ export class ApPersonService implements OnModuleInit {
 		let user: MiRemoteUser | null = null;
 
 		//#region カスタム絵文字取得
-		const emojis = await this.apNoteService.extractEmojis(person.tag ?? [], host)
-			.then(_emojis => _emojis.map(emoji => emoji.name))
+		const { emojiIds, renames } = await this.apNoteService.extractEmojiCodes(person.tag ?? [], host)
 			.catch(err => {
 				this.logger.error('error occurred while fetching user emojis', { stack: err });
-				return [];
+				return { emojiIds: {}, renames: new Map<string, string>() };
 			});
 		//#endregion
 
@@ -374,7 +374,7 @@ export class ApPersonService implements OnModuleInit {
 					avatarId: null,
 					bannerId: null,
 					lastFetchedAt: new Date(),
-					name: truncate(person.name, nameLength),
+					name: rewriteEmojiCodes(truncate(person.name, nameLength), renames),
 					isLocked: person.manuallyApprovesFollowers,
 					movedToUri: person.movedTo,
 					movedAt: person.movedTo ? new Date() : null,
@@ -394,7 +394,8 @@ export class ApPersonService implements OnModuleInit {
 					requireSigninToViewContents: (person as any).requireSigninToViewContents === true,
 					makeNotesFollowersOnlyBefore: (person as any).makeNotesFollowersOnlyBefore ?? null,
 					makeNotesHiddenBefore: (person as any).makeNotesHiddenBefore ?? null,
-					emojis,
+					emojis: Object.keys(emojiIds),
+					emojiIds,
 				})) as MiRemoteUser;
 
 				let _description: string | null = null;
@@ -402,15 +403,15 @@ export class ApPersonService implements OnModuleInit {
 				if (person._misskey_summary) {
 					_description = truncate(person._misskey_summary, summaryLength);
 				} else if (person.summary) {
-					_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), person.tag);
+					_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), { tag: person.tag });
 				}
 
 				await transactionalEntityManager.save(new MiUserProfile({
 					userId: user.id,
-					description: _description,
+					description: rewriteEmojiCodes(_description, renames),
 					followedMessage: person._misskey_followedMessage != null ? truncate(person._misskey_followedMessage, 256) : null,
 					url,
-					fields,
+					fields: fields.map(field => ({ name: rewriteEmojiCodes(field.name, renames), value: rewriteEmojiCodes(field.value, renames) })),
 					followingVisibility,
 					followersVisibility,
 					birthday: bday?.[0] ?? null,
@@ -511,12 +512,10 @@ export class ApPersonService implements OnModuleInit {
 		this.logger.info(`Updating the Person: ${person.id}`);
 
 		// カスタム絵文字取得
-		const emojis = await this.apNoteService.extractEmojis(person.tag ?? [], exist.host).catch(e => {
+		const { emojiIds, renames } = await this.apNoteService.extractEmojiCodes(person.tag ?? [], exist.host).catch(e => {
 			this.logger.info(`extractEmojis: ${e}`);
-			return [];
+			return { emojiIds: {}, renames: new Map<string, string>() };
 		});
-
-		const emojiNames = emojis.map(emoji => emoji.name);
 
 		const fields = this.analyzeAttachments(person.attachment ?? []);
 
@@ -563,8 +562,9 @@ export class ApPersonService implements OnModuleInit {
 			sharedInbox: person.sharedInbox ?? person.endpoints?.sharedInbox ?? null,
 			followersUri: person.followers ? getApId(person.followers) : undefined,
 			featured: person.featured ? getApId(person.featured) : undefined,
-			emojis: emojiNames,
-			name: truncate(person.name, nameLength),
+			emojis: Object.keys(emojiIds),
+			emojiIds,
+			name: rewriteEmojiCodes(truncate(person.name, nameLength), renames),
 			tags,
 			isBot: getApType(object) === 'Service' || getApType(object) === 'Application',
 			isCat: (person as any).isCat === true,
@@ -612,13 +612,13 @@ export class ApPersonService implements OnModuleInit {
 		if (person._misskey_summary) {
 			_description = truncate(person._misskey_summary, summaryLength);
 		} else if (person.summary) {
-			_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), person.tag);
+			_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), { tag: person.tag });
 		}
 
 		await this.userProfilesRepository.update({ userId: exist.id }, {
 			url,
-			fields,
-			description: _description,
+			fields: fields.map(field => ({ name: rewriteEmojiCodes(field.name, renames), value: rewriteEmojiCodes(field.value, renames) })),
+			description: rewriteEmojiCodes(_description, renames),
 			followedMessage: person._misskey_followedMessage != null ? truncate(person._misskey_followedMessage, 256) : null,
 			followingVisibility,
 			followersVisibility,

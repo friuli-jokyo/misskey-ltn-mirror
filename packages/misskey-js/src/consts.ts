@@ -234,6 +234,14 @@ export const rolePolicies = [
 	'noteDraftLimit',
 	'scheduledNoteLimit',
 	'watermarkAvailable',
+	'canCreateExpressionPack',
+	'expressionPackDraftLimit',
+	'emojiEachExpressionPackVersionsLimit',
+	'canReviewExpressionPack',
+	'canNominateExpressionPack',
+	'canRequestExpressionPack',
+	'expressionPackRequestLimit',
+	'canCreateExpressionPackRequestRegulation',
 	'selfAssignability',
 ] as const;
 

@@ -32,7 +32,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<img :src="emoji.url" class="img" :alt="emoji.name"/>
 								<div class="body">
 									<div class="name _monospace">{{ emoji.name }}</div>
-									<div class="info">{{ emoji.category }}</div>
+									<div class="info">
+										<i v-if="emoji.userPack != null" class="ti ti-user"></i>
+										{{ emoji.category }}
+									</div>
+									<div v-if="emoji.userPack != null && (!emoji.userPack.isCurrentVersion || emoji.userPack.isRevoked)" class="userPackStatus">
+										<MkExpressionStatus :status="emoji.userPack.versionStatus"/>
+										<span v-if="emoji.userPack.isRevoked">{{ i18n.ts._expressionPack.revoked }}</span>
+									</div>
 								</div>
 							</button>
 						</div>
@@ -78,6 +85,7 @@ import MkInput from '@/components/MkInput.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import MkRemoteEmojiEditDialog from '@/components/MkRemoteEmojiEditDialog.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
+import MkExpressionStatus from '@/components/MkExpressionStatus.vue';
 import FormSplit from '@/components/form/split.vue';
 import { selectFile } from '@/utility/drive.js';
 import * as os from '@/os.js';
@@ -379,8 +387,8 @@ definePage(() => ({
 				}
 
 				> .img {
-					width: 42px;
 					height: 42px;
+					min-width: 0;
 					object-fit: contain;
 				}
 
@@ -398,6 +406,13 @@ definePage(() => ({
 						opacity: 0.5;
 						text-overflow: ellipsis;
 						overflow: hidden;
+					}
+
+					> .userPackStatus {
+						display: flex;
+						align-items: center;
+						gap: 4px;
+						font-size: 0.85em;
 					}
 				}
 			}
@@ -426,8 +441,8 @@ definePage(() => ({
 				}
 
 				> .img {
-					width: 32px;
 					height: 32px;
+					min-width: 0;
 					object-fit: contain;
 				}
 

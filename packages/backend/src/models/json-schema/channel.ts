@@ -30,6 +30,21 @@ export const packedChannelSchema = {
 			type: 'string',
 			optional: false, nullable: true,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		userId: {
 			type: 'string',
 			nullable: true, optional: false,

@@ -236,6 +236,11 @@ export class MiUser {
 	})
 	public emojis: string[];
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	// チャットを許可する相手
 	// everyone: 誰からでも
 	// followers: フォロワーのみ

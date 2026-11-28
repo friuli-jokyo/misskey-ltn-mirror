@@ -46,6 +46,21 @@ export const packedChatMessageSchema = {
 			type: 'string',
 			optional: true, nullable: true,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		fileId: {
 			type: 'string',
 			optional: true, nullable: true,
@@ -114,6 +129,21 @@ export const packedChatMessageLiteSchema = {
 			type: 'string',
 			optional: true, nullable: true,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		fileId: {
 			type: 'string',
 			optional: true, nullable: true,
@@ -169,6 +199,21 @@ export const packedChatMessageLiteFor1on1Schema = {
 			type: 'string',
 			optional: true, nullable: true,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		fileId: {
 			type: 'string',
 			optional: true, nullable: true,
@@ -223,6 +268,21 @@ export const packedChatMessageLiteForRoomSchema = {
 		text: {
 			type: 'string',
 			optional: true, nullable: true,
+		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
 		},
 		fileId: {
 			type: 'string',

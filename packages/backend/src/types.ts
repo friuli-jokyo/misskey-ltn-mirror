@@ -39,6 +39,8 @@ export const notificationTypes = [
 	'receiveFollowRequest',
 	'followRequestAccepted',
 	'roleAssigned',
+	'expressionReview',
+	'expressionRequest',
 	'chatRoomInvitationReceived',
 	'achievementEarned',
 	'exportCompleted',

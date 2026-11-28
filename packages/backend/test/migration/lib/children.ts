@@ -74,6 +74,7 @@ export class Child {
 				HOME: process.env.HOME ?? '',
 				...(process.env.TMPDIR != null ? { TMPDIR: process.env.TMPDIR } : {}),
 				NODE_ENV: 'production',
+				MISSKEY_CONFIG_YML: join(options.expect.root, '.config', 'default.yml'),
 				FORCE_COLOR: '0',
 				PGAPPNAME: `mk-e2e-${this.name}`,
 				MK_E2E_EXPECT: JSON.stringify(options.expect),

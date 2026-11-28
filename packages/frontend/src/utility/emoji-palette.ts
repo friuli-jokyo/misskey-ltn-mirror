@@ -4,6 +4,7 @@
  */
 
 import { prefer } from '@/preferences.js';
+import { toStoredEmojiKey } from '@/custom-emojis.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import type { MkSelectItem } from '@/components/MkSelect.vue';
@@ -30,7 +31,8 @@ export function chooseEmojiPalette() {
 	});
 }
 
-export async function addToEmojiPalette(emoji: string) {
+export async function addToEmojiPalette(emoji_: string) {
+	const emoji = toStoredEmojiKey(emoji_);
 	const res = await chooseEmojiPalette();
 
 	if (res.canceled || res.result == null) return;

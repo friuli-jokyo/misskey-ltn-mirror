@@ -762,6 +762,26 @@ export class MiMeta {
 		showTimelineForVisitor: boolean;
 		showActivitiesForVisitor: boolean;
 	};
+
+	@Column('integer', {
+		default: 1,
+	})
+	public expressionRequiredHeartCount: number;
+
+	@Column('integer', {
+		default: 24 * 7,
+	})
+	public expressionQualifyPeriodHours: number;
+
+	@Column('integer', {
+		default: 28,
+	})
+	public expressionGraveyardPeriodDays: number;
+
+	@Column('boolean', {
+		default: false,
+	})
+	public legacyEmojisWithdrawn: boolean;
 }
 
 export type SoftwareSuspension = {
