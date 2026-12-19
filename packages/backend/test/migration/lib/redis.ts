@@ -28,7 +28,7 @@ export class RedisServer {
 	}
 
 	public async info(): Promise<Record<string, string>> {
-		const client = new Redis.Redis({ host: '127.0.0.1', port: this.port, lazyConnect: true, maxRetriesPerRequest: 0, enableOfflineQueue: false, retryStrategy: () => null });
+		const client = new Redis.Redis({ host: '127.0.0.1', port: this.port, protocol: 2, lazyConnect: true, maxRetriesPerRequest: 0, enableOfflineQueue: false, retryStrategy: () => null });
 		client.on('error', () => {});
 		try {
 			await client.connect();
@@ -40,7 +40,7 @@ export class RedisServer {
 	}
 
 	public async flushAll(): Promise<void> {
-		const client = new Redis.Redis({ host: '127.0.0.1', port: this.port, lazyConnect: true, maxRetriesPerRequest: 0, enableOfflineQueue: false, retryStrategy: () => null });
+		const client = new Redis.Redis({ host: '127.0.0.1', port: this.port, protocol: 2, lazyConnect: true, maxRetriesPerRequest: 0, enableOfflineQueue: false, retryStrategy: () => null });
 		client.on('error', () => {});
 		try {
 			await client.connect();
@@ -51,7 +51,7 @@ export class RedisServer {
 	}
 
 	public async keys(pattern: string): Promise<string[]> {
-		const client = new Redis.Redis({ host: '127.0.0.1', port: this.port, lazyConnect: true, maxRetriesPerRequest: 0, enableOfflineQueue: false, retryStrategy: () => null });
+		const client = new Redis.Redis({ host: '127.0.0.1', port: this.port, protocol: 2, lazyConnect: true, maxRetriesPerRequest: 0, enableOfflineQueue: false, retryStrategy: () => null });
 		client.on('error', () => {});
 		try {
 			await client.connect();

@@ -4,6 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import type { OnApplicationShutdown } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { ClipsRepository, MiNote, MiClip, MiClipNote, ClipNotesRepository, NotesRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
@@ -15,7 +16,7 @@ import type { MiLocalUser } from '@/models/User.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
-export class ClipService {
+export class ClipService implements OnApplicationShutdown {
 	public static NoSuchNoteError = class extends Error {};
 	public static NoSuchClipError = class extends Error {};
 	public static AlreadyAddedError = class extends Error {};
@@ -69,6 +70,20 @@ export class ClipService {
 		if (pending?.trailing) {
 			this.globalEventService.publishClipStream(clipId, 'updated');
 		}
+	}
+
+	@bindThis
+	public dispose(): void {
+		// 停止後に保留中の末尾配信が発火すると、クローズ済みの Redis へ publish してしまうため破棄する
+		for (const { timer } of this.pendingUpdated.values()) {
+			clearTimeout(timer);
+		}
+		this.pendingUpdated.clear();
+	}
+
+	@bindThis
+	public onApplicationShutdown(signal?: string | undefined): void {
+		this.dispose();
 	}
 
 	@bindThis

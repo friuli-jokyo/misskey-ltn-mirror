@@ -95,7 +95,7 @@ describe('InboxProcessorService', () => {
 				{ provide: FederationChart, useValue: { inbox: () => {} } },
 				{
 					provide: QueueLoggerService,
-					useValue: { logger: { createSubLogger: () => ({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }) } },
+					useValue: { logger: { createSubLogger: () => ({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, isLevelEnabled: () => false }) } },
 				},
 			],
 		}).compile();
