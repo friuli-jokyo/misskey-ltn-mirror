@@ -6,7 +6,7 @@
 process.env.NODE_ENV = 'test';
 
 import { setTimeout } from 'node:timers/promises';
-import { afterAll, beforeAll, beforeEach, describe, test, expect } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, test, expect, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import {
 	DeleteObjectCommand,
@@ -18,11 +18,12 @@ import {
 import { mockClient } from 'aws-sdk-client-mock';
 import { GlobalModule } from '@/GlobalModule.js';
 import { DriveService } from '@/core/DriveService.js';
+import { MiDriveFile } from '@/models/DriveFile.js';
 import { CoreModule } from '@/core/CoreModule.js';
 import { IdService } from '@/core/IdService.js';
 import { DI } from '@/di-symbols.js';
 import { secureRndstr } from '@/misc/secure-rndstr.js';
-import type { DriveFilesRepository, DriveFoldersRepository, MiDriveFile, MiDriveFolder, MiUser, UsersRepository } from '@/models/_.js';
+import type { DriveFilesRepository, DriveFoldersRepository, MiDriveFolder, MiUser, UsersRepository } from '@/models/_.js';
 import { DriveFolderFilesCountCounter1792429514514 } from '../../migration/1792429514514-driveFolderFilesCountCounter.js';
 import type { TestingModule } from '@nestjs/testing';
 import type { DataSource, QueryRunner } from 'typeorm';
@@ -50,6 +51,31 @@ describe('DriveService', () => {
 	});
 
 	describe('Object storage', () => {
+		test('removes a successful upload and skips DB registration when a thumbnail fails', async () => {
+			const meta = driveService['meta'];
+			const previous = meta.useObjectStorage;
+			meta.useObjectStorage = true;
+			try {
+				vi.spyOn(driveService, 'generateAlts').mockResolvedValue({
+					webpublic: null,
+					thumbnail: { data: Buffer.from('thumbnail'), ext: 'webp', type: 'image/webp' },
+				});
+				const upload = vi.spyOn(driveService['s3Service'], 'upload')
+					.mockResolvedValueOnce(undefined)
+					.mockRejectedValueOnce(new Error('thumbnail failed'));
+				const remove = vi.spyOn(driveService, 'deleteObjectStorageFile').mockResolvedValue(undefined);
+				const insert = vi.spyOn(driveService['driveFilesRepository'], 'insertOne');
+
+				await expect(driveService['save'](new MiDriveFile(), 'path', 'test.png', 'image/png', 'hash', 42))
+					.rejects.toThrow('thumbnail failed');
+				expect(upload.mock.calls[0][2]).toEqual({ path: 'path', size: 42 });
+				expect(remove).toHaveBeenCalledExactlyOnceWith(upload.mock.calls[0][1].Key);
+				expect(insert).not.toHaveBeenCalled();
+			} finally {
+				meta.useObjectStorage = previous;
+			}
+		});
+
 		test('delete a file', async () => {
 			s3Mock.on(DeleteObjectCommand)
 				.resolves({} as DeleteObjectCommandOutput);

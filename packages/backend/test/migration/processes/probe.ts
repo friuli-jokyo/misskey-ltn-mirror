@@ -10,14 +10,13 @@ import Fastify from 'fastify';
 import { GlobalModule } from '@/GlobalModule.js';
 import { CoreModule } from '@/core/CoreModule.js';
 import { DI } from '@/di-symbols.js';
-import { EndpointsModule } from '@/server/api/EndpointsModule.js';
 import { ActivityPubServerService } from '@/server/ActivityPubServerService.js';
 import type { ClipsRepository, NoteReactionsRepository, UserListsRepository, UserNotePiningsRepository, UsersRepository } from '@/models/_.js';
 import type { MiLocalUser } from '@/models/User.js';
 import { bootstrap, emit, installHandlers, tagCapture } from './common.js';
+import { EndpointsModule, createEndpoint } from './endpoints.js';
+import type { Endpoint } from './endpoints.js';
 import type { ProbeCall, ProbeOutput, ProbeRoute, ProbeTargets } from '../lib/checks.js';
-
-type Endpoint = { exec: (params: Record<string, unknown>, user: MiLocalUser | null, token: null) => Promise<unknown> };
 
 installHandlers();
 
@@ -37,12 +36,15 @@ try {
 	const me = await usersRepository.findOneByOrFail({ id: targets.probeUserId }) as MiLocalUser;
 	const calls: ProbeCall[] = [];
 	const routes: ProbeRoute[] = [];
+	const endpoints = new Map<string, Endpoint>();
 
 	const call = async (name: string, params: Record<string, unknown>, user: MiLocalUser | null = me): Promise<unknown> => {
+		const endpoint = endpoints.get(name) ?? await createEndpoint(app, name);
+		endpoints.set(name, endpoint);
 		tagCapture(name);
 		const begin = performance.now();
 		try {
-			const result = await app.get<Endpoint>(`ep:${name}`).exec(params, user, null);
+			const result = await endpoint.exec(params, user, null);
 			const items = Array.isArray(result) ? result as { id?: unknown }[] : [];
 			const object = (result as { object?: { id?: unknown } } | null)?.object;
 			calls.push({ name, params, ms: performance.now() - begin, ok: true, ids: items.map(item => item.id).filter((id): id is string => typeof id === 'string'), objectId: typeof object?.id === 'string' ? object.id : null, error: null });

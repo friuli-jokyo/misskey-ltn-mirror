@@ -13,6 +13,7 @@ services:
         pnpm -F backend i
         pnpm -F misskey-js i
         pnpm -F misskey-reversi i
+        pnpm -F misskey-games i
       "
 
   tester:

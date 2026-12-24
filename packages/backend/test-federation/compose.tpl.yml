@@ -71,6 +71,14 @@ services:
         target: /misskey/packages/misskey-reversi/package.json
         read_only: true
       - type: bind
+        source: ../../misskey-games/built
+        target: /misskey/packages/misskey-games/built
+        read_only: true
+      - type: bind
+        source: ../../misskey-games/package.json
+        target: /misskey/packages/misskey-games/package.json
+        read_only: true
+      - type: bind
         source: ../../../healthcheck.sh
         target: /misskey/healthcheck.sh
         read_only: true

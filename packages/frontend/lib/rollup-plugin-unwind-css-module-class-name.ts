@@ -47,21 +47,9 @@ function normalizeClassWalker(tree: ESTree.Node, stack: string | undefined): str
 				x = x.argument;
 				inveted = !inveted;
 			}
-			if (x.type === 'Literal') {
-				if (inveted === !x.value) {
-					return treeNode.key.type === 'Identifier' ? treeNode.computed ? null : treeNode.key.name : treeNode.key.type === 'Literal' ? treeNode.key.value : '';
-				} else {
-					return '';
-				}
-			}
-			if (x.type === 'Identifier') {
-				if (inveted !== isFalsyIdentifier(x)) {
-					return '';
-				} else {
-					return null;
-				}
-			}
-			return null;
+			if (x.type !== 'Literal' && (x.type !== 'Identifier' || !isFalsyIdentifier(x))) return null;
+			if (inveted !== (x.type === 'Identifier' || !x.value)) return '';
+			return treeNode.key.type === 'Identifier' ? treeNode.computed ? null : treeNode.key.name : treeNode.key.type === 'Literal' ? treeNode.key.value : '';
 		});
 		if (values.some((x) => x === null)) return null;
 		return values.join(' ');

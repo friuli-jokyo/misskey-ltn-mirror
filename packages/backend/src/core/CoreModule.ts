@@ -28,7 +28,7 @@ import { CustomEmojiService } from './CustomEmojiService.js';
 import { DeleteAccountService } from './DeleteAccountService.js';
 import { DownloadService } from './DownloadService.js';
 import { DriveService } from './DriveService.js';
-import { EmailService } from './EmailService.js';
+import { EmailService } from './email/EmailService.js';
 import { FederatedInstanceService } from './FederatedInstanceService.js';
 import { FetchInstanceMetadataService } from './FetchInstanceMetadataService.js';
 import { GlobalEventService } from './GlobalEventService.js';
@@ -83,6 +83,9 @@ import { FanoutTimelineService } from './FanoutTimelineService.js';
 import { ChannelFollowingService } from './ChannelFollowingService.js';
 import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
+import { FeedService } from './FeedService.js';
+import { GamesListingService } from './GamesListingService.js';
+import { GamesService } from './GamesService.js';
 import { ReversiService } from './ReversiService.js';
 import { PageService } from './PageService.js';
 
@@ -244,6 +247,9 @@ const $ChannelFollowingService: Provider = { provide: 'ChannelFollowingService',
 const $ChannelMutingService: Provider = { provide: 'ChannelMutingService', useExisting: ChannelMutingService };
 const $ChatService: Provider = { provide: 'ChatService', useExisting: ChatService };
 const $RegistryApiService: Provider = { provide: 'RegistryApiService', useExisting: RegistryApiService };
+const $FeedService: Provider = { provide: 'FeedService', useExisting: FeedService };
+const $GamesListingService: Provider = { provide: 'GamesListingService', useExisting: GamesListingService };
+const $GamesService: Provider = { provide: 'GamesService', useExisting: GamesService };
 const $ReversiService: Provider = { provide: 'ReversiService', useExisting: ReversiService };
 const $PageService: Provider = { provide: 'PageService', useExisting: PageService };
 
@@ -405,6 +411,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ChannelMutingService,
 		ChatService,
 		RegistryApiService,
+		FeedService,
+		GamesListingService,
+		GamesService,
 		ReversiService,
 		PageService,
 
@@ -564,6 +573,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ChannelMutingService,
 		$ChatService,
 		$RegistryApiService,
+		$FeedService,
+		$GamesListingService,
+		$GamesService,
 		$ReversiService,
 		$PageService,
 
@@ -723,6 +735,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ChannelMutingService,
 		ChatService,
 		RegistryApiService,
+		FeedService,
+		GamesListingService,
+		GamesService,
 		ReversiService,
 		PageService,
 
@@ -880,6 +895,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ChannelMutingService,
 		$ChatService,
 		$RegistryApiService,
+		$FeedService,
+		$GamesListingService,
+		$GamesService,
 		$ReversiService,
 		$PageService,
 

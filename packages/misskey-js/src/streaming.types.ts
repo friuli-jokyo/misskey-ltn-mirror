@@ -22,6 +22,7 @@ import {
 	ServerStats,
 	ServerStatsLog,
 	ReversiGameDetailed,
+	GamesRoomsResponse,
 } from './entities.js';
 import {
 	ReversiUpdateKey,
@@ -219,6 +220,23 @@ export type Channels = {
 				comment: string;
 			}
 		};
+		receives: null;
+	};
+	games: {
+		params: {
+			timeline?: 'home' | 'local' | 'social' | 'global' | 'list';
+			listId?: string;
+		};
+		events: {
+			rooms: (payload: GamesRoomsResponse) => void;
+		};
+		receives: null;
+	};
+	gamesAudience: {
+		params: {
+			roomId: string;
+		};
+		events: Record<string, never>;
 		receives: null;
 	};
 	reversi: {

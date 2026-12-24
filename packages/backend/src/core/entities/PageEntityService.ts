@@ -123,6 +123,7 @@ export class PageEntityService {
 			emojiIds: page.emojiIds ?? undefined,
 			hideTitleWhenPinned: page.hideTitleWhenPinned,
 			alignCenter: page.alignCenter,
+			isShownInFeed: page.isShownInFeed,
 			font: page.font,
 			script: page.script,
 			eyeCatchingImageId: page.eyeCatchingImageId,

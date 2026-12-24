@@ -64,6 +64,10 @@ export const packedFlashSchema = {
 			optional: false, nullable: false,
 			enum: ['private', 'public'],
 		},
+		isShownInFeed: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		likedCount: {
 			type: 'number',
 			optional: false, nullable: false,

@@ -46,6 +46,7 @@ export const paramDef = {
 			type: 'string',
 		} },
 		visibility: { type: 'string', enum: ['public', 'private'], default: 'public' },
+		isShownInFeed: { type: 'boolean', default: false },
 	},
 	required: ['title', 'summary', 'script', 'permissions'],
 } as const;
@@ -71,6 +72,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				script: ps.script,
 				permissions: ps.permissions,
 				visibility: ps.visibility,
+				isShownInFeed: ps.isShownInFeed,
 			});
 
 			return await this.flashEntityService.pack(flash);

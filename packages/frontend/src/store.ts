@@ -48,6 +48,10 @@ export const store = markRaw(new Pizzax('base', {
 		where: 'device',
 		default: false,
 	},
+	timelineFeedOpen: {
+		where: 'deviceAccount',
+		default: true,
+	},
 	tl: {
 		where: 'deviceAccount',
 		default: {

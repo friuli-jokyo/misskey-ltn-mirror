@@ -61,6 +61,7 @@ export const paramDef = {
 		users: {
 			type: 'array',
 			uniqueItems: true,
+			maxItems: 100,
 			items: {
 				type: 'object',
 				properties: {
@@ -134,8 +135,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 			const users = await query.getRawMany<{
 				[K in typeof selection[number] extends `user.${infer P}` ? P : never as `user_${K}`]: MiUser[K];
 			}>();
+			const entities = new Map(users.flatMap(user => [[user.user_id, user], [`${user.user_username}@${user.user_host ?? ''}`, user]]));
 			return ps.users.flatMap((user) => {
-				const entity = users.find(user.id ? (u) => u.user_id === user.id : (u) => u.user_username === user.username && u.user_host === user.host);
+				const entity = entities.get(user.id ?? `${user.username}@${user.host ?? ''}`);
 				if (!entity) return [];
 				const model = {
 					id: entity.user_id,

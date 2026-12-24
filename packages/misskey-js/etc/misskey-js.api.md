@@ -886,6 +886,23 @@ export type Channels = {
         };
         receives: null;
     };
+    games: {
+        params: {
+            timeline?: 'home' | 'local' | 'social' | 'global' | 'list';
+            listId?: string;
+        };
+        events: {
+            rooms: (payload: GamesRoomsResponse) => void;
+        };
+        receives: null;
+    };
+    gamesAudience: {
+        params: {
+            roomId: string;
+        };
+        events: Record<string, never>;
+        receives: null;
+    };
     reversi: {
         params: null;
         events: {
@@ -1482,12 +1499,6 @@ type DriveStreamRequest = operations['drive___stream']['requestBody']['content']
 type DriveStreamResponse = operations['drive___stream']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
-type EmailAddressAvailableRequest = operations['email-address___available']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type EmailAddressAvailableResponse = operations['email-address___available']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
 type EmojiAdded = {
     emoji: EmojiDetailed;
 };
@@ -1965,8 +1976,6 @@ declare namespace entities {
         DriveFoldersUpdateResponse,
         DriveStreamRequest,
         DriveStreamResponse,
-        EmailAddressAvailableRequest,
-        EmailAddressAvailableResponse,
         EmojiRequest,
         EmojiResponse,
         EmojisResponse,
@@ -2023,6 +2032,8 @@ declare namespace entities {
         FederationUpdateRemoteUserRequest,
         FederationUsersRequest,
         FederationUsersResponse,
+        FeedUpdatesRequest,
+        FeedUpdatesResponse,
         FetchExternalResourcesRequest,
         FetchExternalResourcesResponse,
         FetchRssRequest,
@@ -2076,6 +2087,15 @@ declare namespace entities {
         GalleryPostsUnlikeRequest,
         GalleryPostsUpdateRequest,
         GalleryPostsUpdateResponse,
+        GamesCreateRequest,
+        GamesCreateResponse,
+        GamesInviteRequest,
+        GamesJoinRequest,
+        GamesJoinResponse,
+        GamesLeaveRequest,
+        GamesRefreshRequest,
+        GamesRoomsRequest,
+        GamesRoomsResponse,
         GetAvatarDecorationsResponse,
         GetOnlineUsersCountResponse,
         HashtagsListRequest,
@@ -2609,6 +2629,12 @@ type FederationUsersRequest = operations['federation___users']['requestBody']['c
 type FederationUsersResponse = operations['federation___users']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type FeedUpdatesRequest = operations['feed___updates']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type FeedUpdatesResponse = operations['feed___updates']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type FetchExternalResourcesRequest = operations['fetch-external-resources']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -2795,6 +2821,33 @@ type GalleryPostsUpdateRequest = operations['gallery___posts___update']['request
 
 // @public (undocumented)
 type GalleryPostsUpdateResponse = operations['gallery___posts___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type GamesCreateRequest = operations['games___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type GamesCreateResponse = operations['games___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type GamesInviteRequest = operations['games___invite']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type GamesJoinRequest = operations['games___join']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type GamesJoinResponse = operations['games___join']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type GamesLeaveRequest = operations['games___leave']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type GamesRefreshRequest = operations['games___refresh']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type GamesRoomsRequest = operations['games___rooms']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type GamesRoomsResponse = operations['games___rooms']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type GetAvatarDecorationsResponse = operations['get-avatar-decorations']['responses']['200']['content']['application/json'];
@@ -3434,7 +3487,7 @@ type Notification_2 = components['schemas']['Notification'];
 type NotificationsCreateRequest = operations['notifications___create']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
-export const notificationTypes: readonly ["note", "follow", "mention", "reply", "renote", "quote", "reaction", "pollEnded", "scheduledNotePosted", "scheduledNotePostFailed", "receiveFollowRequest", "followRequestAccepted", "app", "roleAssigned", "chatRoomInvitationReceived", "achievementEarned", "exportCompleted", "test", "login", "createToken"];
+export const notificationTypes: readonly ["note", "follow", "mention", "reply", "renote", "quote", "reaction", "pollEnded", "scheduledNotePosted", "scheduledNotePostFailed", "receiveFollowRequest", "followRequestAccepted", "app", "roleAssigned", "chatRoomInvitationReceived", "gameInvitationReceived", "achievementEarned", "exportCompleted", "test", "login", "createToken"];
 
 // @public (undocumented)
 export function nyaize(text: string): string;
@@ -3655,7 +3708,7 @@ type RoleLite = components['schemas']['RoleLite'];
 type RolePolicies = components['schemas']['RolePolicies'];
 
 // @public (undocumented)
-export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canManageAds", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "driveCapacityMb", "driveUploadBandwidthDurationHrCapacityMbPairs", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canCreateExpressionPack", "expressionPackDraftLimit", "emojiEachExpressionPackVersionsLimit", "canReviewExpressionPack", "canNominateExpressionPack", "canRequestExpressionPack", "expressionPackRequestLimit", "canCreateExpressionPackRequestRegulation", "selfAssignability"];
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canManageAds", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "canCreateGameRoom", "canPlayGames", "canAppearInFeed", "driveCapacityMb", "driveUploadBandwidthDurationHrCapacityMbPairs", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canCreateExpressionPack", "expressionPackDraftLimit", "emojiEachExpressionPackVersionsLimit", "canReviewExpressionPack", "canNominateExpressionPack", "canRequestExpressionPack", "expressionPackRequestLimit", "canCreateExpressionPackRequestRegulation", "selfAssignability"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];
@@ -4102,8 +4155,8 @@ type VerifyEmailRequest = operations['verify-email']['requestBody']['content']['
 // Warnings were encountered during analysis:
 //
 // src/streaming.ts:63:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:241:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:256:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:259:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:274:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

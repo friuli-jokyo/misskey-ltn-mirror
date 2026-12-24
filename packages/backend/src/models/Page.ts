@@ -47,6 +47,11 @@ export class MiPage {
 	@Column('boolean', {
 		default: false,
 	})
+	public isShownInFeed: boolean;
+
+	@Column('boolean', {
+		default: false,
+	})
 	public hideTitleWhenPinned: boolean;
 
 	@Column('varchar', {

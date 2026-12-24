@@ -4,7 +4,6 @@
  */
 
 import { Module } from '@nestjs/common';
-import { EndpointsModule } from '@/server/api/EndpointsModule.js';
 import { CoreModule } from '@/core/CoreModule.js';
 import { ApiCallService } from './api/ApiCallService.js';
 import { FileServerService } from './FileServerService.js';
@@ -48,6 +47,8 @@ import { UserListChannel } from './api/stream/channels/user-list.js';
 import { RoleTimelineChannel } from './api/stream/channels/role-timeline.js';
 import { ChatUserChannel } from './api/stream/channels/chat-user.js';
 import { ChatRoomChannel } from './api/stream/channels/chat-room.js';
+import { GamesChannel } from './api/stream/channels/games.js';
+import { GamesAudienceChannel } from './api/stream/channels/games-audience.js';
 import { ReversiChannel } from './api/stream/channels/reversi.js';
 import { ReversiGameChannel } from './api/stream/channels/reversi-game.js';
 import { NoteStreamingHidingService } from './api/stream/NoteStreamingHidingService.js';
@@ -55,7 +56,6 @@ import { SigninWithPasskeyApiService } from './api/SigninWithPasskeyApiService.j
 
 @Module({
 	imports: [
-		EndpointsModule,
 		CoreModule,
 	],
 	providers: [
@@ -93,6 +93,8 @@ import { SigninWithPasskeyApiService } from './api/SigninWithPasskeyApiService.j
 		RoleTimelineChannel,
 		ChatUserChannel,
 		ChatRoomChannel,
+		GamesChannel,
+		GamesAudienceChannel,
 		ReversiChannel,
 		ReversiGameChannel,
 		HomeTimelineChannel,

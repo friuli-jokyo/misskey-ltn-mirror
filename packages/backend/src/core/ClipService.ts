@@ -87,7 +87,7 @@ export class ClipService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	public async create(me: MiLocalUser, name: string, isPublic: boolean, description: string | null): Promise<MiClip> {
+	public async create(me: MiLocalUser, name: string, isPublic: boolean, description: string | null, isShownInFeed = false): Promise<MiClip> {
 		const currentCount = await this.clipsRepository.countBy({
 			userId: me.id,
 		});
@@ -100,6 +100,7 @@ export class ClipService implements OnApplicationShutdown {
 			userId: me.id,
 			name: name,
 			isPublic: isPublic,
+			isShownInFeed: isShownInFeed,
 			description: description,
 			emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [name, description]),
 		});
@@ -108,7 +109,7 @@ export class ClipService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	public async update(me: MiLocalUser, clipId: MiClip['id'], name: string | undefined, isPublic: boolean | undefined, description: string | null | undefined): Promise<void> {
+	public async update(me: MiLocalUser, clipId: MiClip['id'], name: string | undefined, isPublic: boolean | undefined, description: string | null | undefined, isShownInFeed?: boolean): Promise<void> {
 		const clip = await this.clipsRepository.findOneBy({
 			id: clipId,
 			userId: me.id,
@@ -122,6 +123,7 @@ export class ClipService implements OnApplicationShutdown {
 			name: name,
 			description: description,
 			isPublic: isPublic,
+			isShownInFeed: isShownInFeed,
 			...(name !== undefined || description !== undefined ? {
 				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [
 					name !== undefined ? name : clip.name,

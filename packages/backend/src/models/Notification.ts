@@ -10,6 +10,7 @@ import { MiAccessToken } from './AccessToken.js';
 import { MiRole } from './Role.js';
 import { MiDriveFile } from './DriveFile.js';
 import { MiNoteDraft } from './NoteDraft.js';
+import type { GameName } from '@/games/names.js';
 import type { MiExpressionPack } from './ExpressionPack.js';
 import type { MiExpressionPackVersion, ExpressionPackVersionStatus } from './ExpressionPackVersion.js';
 
@@ -118,6 +119,13 @@ export type MiNotification = {
 	createdAt: string;
 	notifierId: MiUser['id'];
 	invitationId: string;
+} | {
+	type: 'gameInvitationReceived';
+	id: string;
+	createdAt: string;
+	notifierId: MiUser['id'];
+	game: GameName;
+	roomId: string;
 } | {
 	type: 'achievementEarned';
 	id: string;

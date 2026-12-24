@@ -5,7 +5,7 @@
 
 import { bindThis } from '@/decorators.js';
 import { DI } from '@/di-symbols.js';
-import { MiNote, MiUser } from '@/models/_.js';
+import { MiNote, MiUser, type NotesRepository } from '@/models/_.js';
 import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import ActiveUsersChart from './chart/charts/active-users.js';
@@ -33,6 +33,9 @@ export class CirculationService {
 	constructor(
 		@Inject(DI.redis)
 		private redis: Redis.Redis,
+
+		@Inject(DI.notesRepository)
+		private notesRepository: NotesRepository,
 
 		private globalEventService: GlobalEventService,
 		private idService: IdService,
@@ -106,7 +109,7 @@ export class CirculationService {
 			await this.redis.lset('circulation:pool:account', targetIndex, account[targetIndex] - 1);
 			const targetStockKey = `circulation:stock:${period - targetIndex - 2}`;
 			const noteId = await this.redis.srandmember(targetStockKey);
-			if (noteId) {
+			if (noteId && await this.notesRepository.existsBy({ id: noteId, user: { isSuspended: false } })) {
 				const note = await this.noteEntityService.pack(noteId, null, { skipHide: true });
 				setTimeout(() => {
 					this.globalEventService.publishCirculationStream(note);

@@ -9,7 +9,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, In } from 'typeorm';
 import { CoreModule } from '@/core/CoreModule.js';
 import { DeleteAccountService } from '@/core/DeleteAccountService.js';
-import { EmailService } from '@/core/EmailService.js';
+import { EmailService } from '@/core/email/EmailService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { IdService } from '@/core/IdService.js';
 import { InternalStorageService } from '@/core/InternalStorageService.js';
@@ -138,7 +138,7 @@ describe('Note dependents', () => {
 	}
 
 	async function createPage(user: MiUser, referenced: MiNote): Promise<MiPage> {
-		return await pageService.create(user, { title: secureRndstr(8), name: secureRndstr(8), summary: null, content: [{ type: 'note', note: referenced.id }], variables: [], script: '', font: 'sans-serif', alignCenter: false, hideTitleWhenPinned: false });
+		return await pageService.create(user, { title: secureRndstr(8), name: secureRndstr(8), summary: null, content: [{ type: 'note', note: referenced.id }], variables: [], script: '', font: 'sans-serif', alignCenter: false, hideTitleWhenPinned: false, isShownInFeed: false });
 	}
 
 	function uniqueUri(): string {

@@ -36,6 +36,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<MkSwitch v-model="hideTitleWhenPinned">{{ i18n.ts._pages.hideTitleWhenPinned }}</MkSwitch>
 
+				<MkSwitch v-if="$i?.policies.canAppearInFeed" v-model="isShownInFeed">{{ i18n.ts._feed.showUpdates }}</MkSwitch>
+
 				<div class="eyeCatch">
 					<MkButton v-if="eyeCatchingImageId == null && !readonly" @click="setEyeCatchingImage"><i class="ti ti-plus"></i> {{ i18n.ts._pages.eyeCatchingImageSet }}</MkButton>
 					<div v-else-if="eyeCatchingImage">
@@ -107,6 +109,7 @@ const {
 const content = ref<Misskey.entities.Page['content']>([]);
 const alignCenter = ref(false);
 const hideTitleWhenPinned = ref(false);
+const isShownInFeed = ref($i?.policies.canAppearInFeed ?? false);
 
 provide('readonly', readonly.value);
 
@@ -129,6 +132,7 @@ function getSaveOptions(): Misskey.entities.PagesCreateRequest {
 		script: '',
 		hideTitleWhenPinned: hideTitleWhenPinned.value,
 		alignCenter: alignCenter.value,
+		isShownInFeed: isShownInFeed.value,
 		content: content.value,
 		variables: [],
 		eyeCatchingImageId: eyeCatchingImageId.value,
@@ -283,6 +287,7 @@ async function init() {
 		font.value = page.value.font;
 		hideTitleWhenPinned.value = page.value.hideTitleWhenPinned;
 		alignCenter.value = page.value.alignCenter;
+		isShownInFeed.value = page.value.isShownInFeed;
 		content.value = page.value.content;
 		eyeCatchingImageId.value = page.value.eyeCatchingImageId;
 	} else {

@@ -197,7 +197,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					await this.redis.zrange('circulation:stream', since, until, 'BYSCORE', 'WITHSCORES') :
 					await this.redis.zrange('circulation:stream', until, since, 'BYSCORE', 'REV', 'WITHSCORES');
 				const mapped = promoted.flatMap((v, i, w) => i % 2 ? [[w[i - 1], this.idService.gen(parseInt(v, 10), true)]] as const : [] as const);
-				const resolved = await this.notesRepository.findBy({ id: In(mapped.map(([id]) => id)) });
+				const resolved = await this.notesRepository.findBy({ id: In(mapped.map(([id]) => id)), user: { isSuspended: false } });
+				await this.queryService.attachReplyAndRenote(resolved);
 				if (me) {
 					const [
 						userIdsWhoMeMuting,

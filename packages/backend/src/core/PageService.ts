@@ -63,6 +63,7 @@ export interface PageBody {
 	font: 'serif' | 'sans-serif';
 	alignCenter: boolean;
 	hideTitleWhenPinned: boolean;
+	isShownInFeed: boolean;
 }
 
 @Injectable()
@@ -118,6 +119,7 @@ export class PageService {
 			visibility: 'public',
 			alignCenter: body.alignCenter,
 			hideTitleWhenPinned: body.hideTitleWhenPinned,
+			isShownInFeed: body.isShownInFeed,
 			font: body.font,
 		}));
 
@@ -172,23 +174,29 @@ export class PageService {
 				});
 			}
 
-			await transaction.update(MiPage, page.id, {
-				updatedAt: new Date(),
-				title: body.title,
-				name: body.name,
+			const work = {
+				title: body.title ?? page.title,
+				name: body.name ?? page.name,
 				summary: body.summary === undefined ? page.summary : body.summary,
+				content: content ?? page.content,
+				variables: body.variables ?? page.variables,
+				script: body.script ?? page.script,
+				alignCenter: body.alignCenter ?? page.alignCenter,
+				hideTitleWhenPinned: body.hideTitleWhenPinned ?? page.hideTitleWhenPinned,
+				font: body.font ?? page.font,
+				eyeCatchingImageId: body.eyeCatchingImage === undefined ? page.eyeCatchingImageId : (body.eyeCatchingImage?.id ?? null),
+			};
+
+			await transaction.update(MiPage, page.id, {
+				...work,
+				updatedAt: isDeepStrictEqual({ ...page, ...work }, { ...page }) ? page.updatedAt : new Date(),
 				content,
 				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, this.collectTexts(
 					body.title ?? page.title,
 					body.summary === undefined ? page.summary : body.summary,
 					content ?? page.content,
 				)),
-				variables: body.variables,
-				script: body.script,
-				alignCenter: body.alignCenter,
-				hideTitleWhenPinned: body.hideTitleWhenPinned,
-				font: body.font,
-				eyeCatchingImageId: body.eyeCatchingImage === undefined ? undefined : (body.eyeCatchingImage?.id ?? null),
+				isShownInFeed: body.isShownInFeed,
 			});
 
 			if (content != null) {

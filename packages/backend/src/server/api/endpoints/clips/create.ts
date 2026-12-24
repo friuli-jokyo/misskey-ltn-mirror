@@ -39,6 +39,7 @@ export const paramDef = {
 	properties: {
 		name: { type: 'string', minLength: 1, maxLength: 100 },
 		isPublic: { type: 'boolean', default: false },
+		isShownInFeed: { type: 'boolean', default: false },
 		description: { type: 'string', nullable: true, maxLength: 2048 },
 	},
 	required: ['name'],
@@ -55,7 +56,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			try {
 				// 空文字列をnullにしたいので??は使わない
 				// eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-				clip = await this.clipService.create(me, ps.name, ps.isPublic, ps.description || null);
+				clip = await this.clipService.create(me, ps.name, ps.isPublic, ps.description || null, ps.isShownInFeed);
 			} catch (e) {
 				if (e instanceof ClipService.TooManyClipsError) {
 					throw new ApiError(meta.errors.tooManyClips);

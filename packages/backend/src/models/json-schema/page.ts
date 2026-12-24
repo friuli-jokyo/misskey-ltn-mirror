@@ -213,6 +213,10 @@ export const packedPageSchema = {
 				ref: 'DriveFile',
 			},
 		},
+		isShownInFeed: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		likedCount: {
 			type: 'number',
 			optional: false, nullable: false,

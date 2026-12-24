@@ -136,6 +136,7 @@ describe('note reaction lookups without a note id', () => {
 		expect(await ids(reactor.id, { limit: 3, untilId: r[5].id })).toEqual(page(r[4], r[3], r[2]));
 		expect(await ids(reactor.id, { limit: 3, untilId: r[2].id })).toEqual(page(r[1], r[0]));
 		expect(await ids(reactor.id, { limit: 3, untilId: r[0].id })).toEqual([]);
+		expect(await ids(reactor.id, { sinceId: 'a', ascending: true })).toEqual(page(...r));
 		expect(await ids(reactor.id, { limit: 3, sinceId: r[0].id, ascending: true })).toEqual(page(r[1], r[2], r[3]));
 		expect(await ids(reactor.id, { limit: 3, sinceId: r[3].id, ascending: true })).toEqual(page(r[4], r[5], r[6]));
 		expect(await ids(reactor.id, { limit: 3, sinceId: r[6].id, ascending: true })).toEqual(page(r[7]));
@@ -413,7 +414,7 @@ describe('note reaction lookups without a note id', () => {
 	});
 
 	test('ids that are not of the partition scheme find nothing on the partitioned copy instead of failing', async () => {
-		for (const range of [{ untilId: 'ZZZZZZZZZZ' }, { sinceId: 'a', ascending: true }, { sinceId: r[0].id, untilId: 'ZZ' }]) {
+		for (const range of [{ untilId: 'ZZZZZZZZZZ' }, { sinceId: r[0].id, untilId: 'ZZ' }]) {
 			expect(await ids(reactor.id, range)).toEqual([]);
 		}
 		expect(await ids('ZZZZZZZZZZ', {})).toEqual([]);

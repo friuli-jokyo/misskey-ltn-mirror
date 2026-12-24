@@ -112,6 +112,7 @@ import MkContainer from '@/components/MkContainer.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import MkPagePreview from '@/components/MkPagePreview.vue';
 import { i18n } from '@/i18n.js';
+import { closeFeedUpdate } from '@/utility/feed.js';
 import { definePage } from '@/page.js';
 import { deepClone } from '@/utility/clone.js';
 import { $i } from '@/i.js';
@@ -148,6 +149,7 @@ function fetchPage() {
 		username: props.username,
 	}).then(async _page => {
 		page.value = _page;
+		closeFeedUpdate(_page.id, _page.updatedAt);
 
 		// plugin
 		const pageViewInterruptors = getPluginHandlers('page_view_interruptor');

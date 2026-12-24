@@ -56,6 +56,9 @@ export type RolePolicies = {
 	canUseTranslator: boolean;
 	canHideAds: boolean;
 	canCreateChannel: boolean;
+	canCreateGameRoom: boolean;
+	canPlayGames: boolean;
+	canAppearInFeed: boolean;
 	driveCapacityMb: number;
 	driveUploadBandwidthDurationHrCapacityMbPairs: [durationHr: number, capacityMb: number][];
 	selfAssignability: [roleTag: string, isUnassignable: boolean, maximumAssigns: number][];
@@ -109,6 +112,9 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	canUseTranslator: true,
 	canHideAds: false,
 	canCreateChannel: true,
+	canCreateGameRoom: true,
+	canPlayGames: true,
+	canAppearInFeed: true,
 	driveCapacityMb: 100,
 	driveUploadBandwidthDurationHrCapacityMbPairs: [],
 	selfAssignability: [],
@@ -652,6 +658,9 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			canUseTranslator: calc('canUseTranslator', vs => vs.some(v => v === true)),
 			canHideAds: calc('canHideAds', vs => vs.some(v => v === true)),
 			canCreateChannel: calc('canCreateChannel', vs => vs.some(v => v === true)),
+			canCreateGameRoom: calc('canCreateGameRoom', vs => vs.some(v => v === true)),
+			canPlayGames: calc('canPlayGames', vs => vs.some(v => v === true)),
+			canAppearInFeed: calc('canAppearInFeed', vs => vs.some(v => v === true)),
 			driveCapacityMb: calc('driveCapacityMb', vs => Math.max(...vs)),
 			driveUploadBandwidthDurationHrCapacityMbPairs: calc('driveUploadBandwidthDurationHrCapacityMbPairs', vs => vs.flat()),
 			selfAssignability: calc('selfAssignability', vs => vs.flat()),
@@ -699,15 +708,15 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 	}
 
 	@bindThis
-	public async isModerator(user: { id: MiUser['id']; isRoot?: MiUser['isRoot'] } | null): Promise<boolean> {
+	public async isModerator(user: { id: MiUser['id'] } | null): Promise<boolean> {
 		if (user == null) return false;
-		return user.isRoot || (await this.getUserRoles(user.id)).some(r => r.isModerator || r.isAdministrator);
+		return (this.meta.rootUserId === user.id) || (await this.getUserRoles(user.id)).some(r => r.isModerator || r.isAdministrator);
 	}
 
 	@bindThis
-	public async isAdministrator(user: { id: MiUser['id']; isRoot?: MiUser['isRoot'] } | null): Promise<boolean> {
+	public async isAdministrator(user: { id: MiUser['id'] } | null): Promise<boolean> {
 		if (user == null) return false;
-		return user.isRoot || (await this.getUserRoles(user.id)).some(r => r.isAdministrator);
+		return (this.meta.rootUserId === user.id) || (await this.getUserRoles(user.id)).some(r => r.isAdministrator);
 	}
 
 	@bindThis

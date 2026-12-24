@@ -4,6 +4,8 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import type * as Misskey from 'misskey-js';
 import { hostname } from '@@/js/config.js';
 
+const MAX_USERS_PER_REQUEST = 100;
+
 export type AvatarsMap = Map<Misskey.entities.User['id'], Pick<Misskey.entities.User, 'id' | 'name' | 'username' | 'host' | 'avatarBlurhash'> & { [T in keyof Misskey.entities.User & 'avatarUrl']: NonNullable<Misskey.entities.User[T]> } | null | undefined>;
 
 const usernameAndHostToIdMapRaw: Ref<Map<string, Misskey.entities.User['id'] | null | undefined>> = ref(new Map());
@@ -33,8 +35,9 @@ export function loadUsers(...specifiers: readonly Readonly<Pick<Misskey.entities
 			return value;
 		}
 	});
-	if (users.length) {
-		misskeyApi('users/avatars', { users }).then((avatars: Array<{
+	for (let i = 0; i < users.length; i += MAX_USERS_PER_REQUEST) {
+		const requested = users.slice(i, i + MAX_USERS_PER_REQUEST);
+		misskeyApi('users/avatars', { users: requested }).then((avatars: Array<{
 			id: string;
 			name: string | null;
 			username: string;
@@ -42,7 +45,7 @@ export function loadUsers(...specifiers: readonly Readonly<Pick<Misskey.entities
 			avatarUrl: string;
 			avatarBlurhash: string | null;
 		}>) => {
-			for (const user of users) {
+			for (const user of requested) {
 				if ('id' in user) {
 					avatarsMapRaw.value.set(user.id, null);
 				} else {

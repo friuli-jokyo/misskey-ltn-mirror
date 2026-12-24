@@ -32,6 +32,7 @@ import MkPagination from '@/components/MkPagination.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkClipPreview from '@/components/MkClipPreview.vue';
 import * as os from '@/os.js';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { clipsCache } from '@/cache.js';
@@ -64,6 +65,12 @@ async function create() {
 			type: 'boolean',
 			label: i18n.ts.public,
 			default: false,
+		},
+		isShownInFeed: {
+			type: 'boolean',
+			label: i18n.ts._feed.showUpdates,
+			default: $i?.policies.canAppearInFeed ?? false,
+			hidden: !$i?.policies.canAppearInFeed,
 		},
 	});
 

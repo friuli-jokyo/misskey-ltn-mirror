@@ -5,6 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader v-model:tab="src" :actions="headerActions" :tabs="$i ? headerTabs : headerTabsWhenNotLogin" :swipable="true" :displayMyAvatar="true" :canOmitTitle="true">
+	<MkTimelineFeed v-if="$i && feedOpen" ref="feedComponent" :key="src" :timeline="(src.split(':')[0] as (BasicTimelineType | 'list'))" :listId="src.split(':')[1]"/>
 	<div class="_spacer" style="--MI_SPACER-w: 800px;">
 		<MkTip v-if="isBasicTimeline(src)" :k="`tl.${src}`" style="margin-bottom: var(--MI-margin);">
 			{{ i18n.ts._timelineDescription[src] }}
@@ -33,6 +34,7 @@ import type { MenuItem } from '@/types/menu.js';
 import type { BasicTimelineType } from '@/timelines.js';
 import type { PageHeaderItem } from '@/types/page-header.js';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
+import MkTimelineFeed from '@/components/MkTimelineFeed.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
 import * as os from '@/os.js';
 import { store } from '@/store.js';
@@ -47,6 +49,7 @@ import { availableBasicTimelines, hasWithReplies, isAvailableBasicTimeline, isBa
 import { prefer } from '@/preferences.js';
 
 const tlComponent = useTemplateRef('tlComponent');
+const feedComponent = useTemplateRef('feedComponent');
 
 type TimelinePageSrc = BasicTimelineType | `list:${string}`;
 
@@ -105,6 +108,7 @@ const withSensitive = computed<boolean>({
 });
 
 const showFixedPostForm = prefer.model('showFixedPostForm');
+const feedOpen = store.r.timelineFeedOpen;
 
 async function chooseList(ev: PointerEvent): Promise<void> {
 	const lists = await userListsCache.fetch();
@@ -251,12 +255,24 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 		},
 	}];
 
+	if ($i) {
+		items.unshift({
+			icon: 'ti ti-carousel-horizontal',
+			text: i18n.ts._feed.show,
+			highlighted: feedOpen.value,
+			handler: () => {
+				store.set('timelineFeedOpen', !feedOpen.value);
+			},
+		});
+	}
+
 	if (deviceKind === 'desktop') {
 		items.unshift({
 			icon: 'ti ti-refresh',
 			text: i18n.ts.reload,
 			handler: () => {
 				tlComponent.value?.reloadTimeline();
+				feedComponent.value?.reload();
 			},
 		});
 	}

@@ -32,11 +32,11 @@ const LINT_TARGETS = [
 	{ root: 'packages/frontend-embed', pattern: /^packages\/frontend-embed\/src\/.*\.(ts|vue)$/ },
 	{ root: 'packages/icons-subsetter', pattern: /^packages\/icons-subsetter\/src\/.*\.ts$/ },
 	{ root: 'packages/sw', pattern: /^packages\/sw\/src\/.*\.ts$/ },
-	...['frontend-shared', 'frontend-builder', 'i18n', 'misskey-js', 'misskey-bubble-game', 'misskey-reversi'].map((name) => ({
+	...['frontend-shared', 'frontend-builder', 'i18n', 'misskey-js', 'misskey-bubble-game', 'misskey-games', 'misskey-reversi'].map((name) => ({
 		root: `packages/${name}`,
 		pattern: new RegExp(`^packages/${name}/.*\\.(js|jsx|ts|tsx)$`),
 	})),
-	...['changelog-checker', 'diagnostics-backend', 'diagnostics-frontend', 'diagnostics-shared'].map((name) => ({
+	...['changelog-checker', 'diagnostics-backend', 'diagnostics-frontend', 'diagnostics-shared', 'docker-release'].map((name) => ({
 		root: `packages-private/${name}`,
 		pattern: new RegExp(`^packages-private/${name}/.*\\.(js|jsx|ts|tsx)$`),
 	})),

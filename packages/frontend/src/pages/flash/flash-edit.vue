@@ -14,6 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts.visibility }}</template>
 				<template #caption>{{ i18n.ts._play.visibilityDescription }}</template>
 			</MkSelect>
+			<MkSwitch v-if="$i?.policies.canAppearInFeed" v-model="isShownInFeed">{{ i18n.ts._feed.showUpdates }}</MkSwitch>
 			<MkTextarea v-model="summary" :mfmAutocomplete="true" :mfmPreview="true">
 				<template #label>{{ i18n.ts._play.summary }}</template>
 			</MkTextarea>
@@ -44,12 +45,14 @@ import { AISCRIPT_VERSION } from '@syuilo/aiscript';
 import MkButton from '@/components/MkButton.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkCodeEditor from '@/components/MkCodeEditor.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkSelect from '@/components/MkSelect.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import { useRouter } from '@/router.js';
 
@@ -393,6 +396,7 @@ const {
 	],
 	initialValue: flash.value?.visibility ?? 'public',
 });
+const isShownInFeed = ref(flash.value?.isShownInFeed ?? $i?.policies.canAppearInFeed ?? false);
 const script = ref(flash.value?.script ?? PRESET_DEFAULT);
 
 function selectPreset(ev: PointerEvent) {
@@ -428,6 +432,7 @@ async function save() {
 			permissions: permissions.value,
 			script: script.value,
 			visibility: visibility.value,
+			isShownInFeed: isShownInFeed.value,
 		});
 	} else {
 		const created = await os.apiWithDialog('flash/create', {
@@ -436,6 +441,7 @@ async function save() {
 			permissions: permissions.value,
 			script: script.value,
 			visibility: visibility.value,
+			isShownInFeed: isShownInFeed.value,
 		});
 		router.push('/play/:id/edit', {
 			params: {

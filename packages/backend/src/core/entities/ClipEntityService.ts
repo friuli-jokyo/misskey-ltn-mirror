@@ -55,6 +55,7 @@ export class ClipEntityService {
 			emojis: this.customEmojiService.packEmojiIds(clip.emojiIds),
 			emojiIds: clip.emojiIds ?? undefined,
 			isPublic: clip.isPublic,
+			isShownInFeed: clip.isShownInFeed,
 			favoritedCount: await this.clipFavoritesRepository.countBy({ clipId: clip.id }),
 			isFavorited: meId ? await this.clipFavoritesRepository.exists({ where: { clipId: clip.id, userId: meId } }) : undefined,
 			notesCount: (meId === clip.userId) ? await this.clipNotesRepository.countBy({ clipId: clip.id }) : undefined,

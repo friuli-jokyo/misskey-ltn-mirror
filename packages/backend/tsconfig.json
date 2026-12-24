@@ -27,7 +27,8 @@
 		"jsxImportSource": "@kitajs/html",
 		"rootDir": "./src",
 		"paths": {
-			"@/*": ["./src/*"]
+			"@/*": ["./src/*"],
+			"@moq/web-transport": ["./src/@types/moq-web-transport.d.ts"]
 		},
 		"outDir": "./built",
 		"plugins": [

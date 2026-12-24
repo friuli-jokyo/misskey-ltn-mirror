@@ -17,12 +17,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<img src="/client-assets/reversi/logo.png" style="display: block; max-width: 100%; max-height: 200px; margin: auto;"/>
 				</MkA>
 			</div>
+			<div class="_panel" :class="$style.link">
+				<MkA to="/nerts">
+					<XNertsLogo/>
+				</MkA>
+			</div>
+			<div class="_panel" :class="$style.link">
+				<MkA to="/daifugo">
+					<img src="/client-assets/daifugo/logo.webp" :alt="i18n.ts._daifugo.daifugo" style="display: block; max-width: 100%; max-height: 200px; margin: auto;"/>
+				</MkA>
+			</div>
 		</div>
 	</div>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
+import XNertsLogo from './nerts/logo.vue';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 

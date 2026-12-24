@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { GAME_NAMES } from '@/games/names.js';
 import { notificationTypes, userExportableEntities } from '@/types.js';
 
 const baseSchema = {
@@ -411,6 +412,35 @@ export const packedNotificationSchema = {
 			invitation: {
 				type: 'object',
 				ref: 'ChatRoomInvitation',
+				optional: false, nullable: false,
+			},
+		},
+	}, {
+		type: 'object',
+		properties: {
+			...baseSchema.properties,
+			type: {
+				type: 'string',
+				optional: false, nullable: false,
+				enum: ['gameInvitationReceived'],
+			},
+			user: {
+				type: 'object',
+				ref: 'UserLite',
+				optional: false, nullable: false,
+			},
+			userId: {
+				type: 'string',
+				optional: false, nullable: false,
+				format: 'id',
+			},
+			game: {
+				type: 'string',
+				optional: false, nullable: false,
+				enum: GAME_NAMES,
+			},
+			roomId: {
+				type: 'string',
 				optional: false, nullable: false,
 			},
 		},

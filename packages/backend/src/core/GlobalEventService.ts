@@ -8,6 +8,7 @@ import * as Redis from 'ioredis';
 import * as Reversi from 'misskey-reversi';
 import type { MiChannel } from '@/models/Channel.js';
 import type { MiUser } from '@/models/User.js';
+import type { MiAccessToken } from '@/models/AccessToken.js';
 import type { MiUserProfile } from '@/models/UserProfile.js';
 import type { MiNote } from '@/models/Note.js';
 import type { MiAntenna } from '@/models/Antenna.js';
@@ -222,6 +223,10 @@ export interface ReversiGameEventTypes {
 	};
 }
 
+export interface GamesEventTypes {
+	changed: undefined;
+}
+
 export interface JobEventTypes {
 	jobProgress: {
 		id: string;
@@ -271,6 +276,7 @@ export interface InternalEventTypes {
 	userChangeSuspendedState: { id: MiUser['id']; isSuspended: MiUser['isSuspended']; };
 	userChangeDeletedState: { id: MiUser['id']; isDeleted: MiUser['isDeleted']; };
 	userTokenRegenerated: { id: MiUser['id']; oldToken: string; newToken: string; };
+	accessTokenRevoked: { id: MiAccessToken['id']; userId: MiUser['id']; };
 	remoteUserUpdated: { id: MiUser['id']; };
 	localUserUpdated: { id: MiUser['id']; };
 	follow: { followerId: MiUser['id']; followeeId: MiUser['id']; };
@@ -374,6 +380,10 @@ export type GlobalEvents = {
 	reversiGame: {
 		name: `reversiGameStream:${MiReversiGame['id']}`;
 		payload: EventTypesToEventPayload<ReversiGameEventTypes>;
+	};
+	games: {
+		name: 'gamesStream';
+		payload: EventTypesToEventPayload<GamesEventTypes>;
 	};
 	job: {
 		name: `jobStream:${MiUser['id']}`;
@@ -502,6 +512,11 @@ export class GlobalEventService {
 	@bindThis
 	public publishReversiGameStream<K extends keyof ReversiGameEventTypes>(gameId: MiReversiGame['id'], type: K, value?: ReversiGameEventTypes[K]): void {
 		this.publish(`reversiGameStream:${gameId}`, type, typeof value === 'undefined' ? null : value);
+	}
+
+	@bindThis
+	public publishGamesStream<K extends keyof GamesEventTypes>(type: K, value?: GamesEventTypes[K]): void {
+		this.publish('gamesStream', type, typeof value === 'undefined' ? null : value);
 	}
 
 	@bindThis

@@ -20,16 +20,14 @@ import { PollService } from '@/core/PollService.js';
 import { ReactionService } from '@/core/ReactionService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import { nextPrefix, prefixOf, prefixToOrdinal } from '@/misc/partition.js';
-import { EndpointsModule } from '@/server/api/EndpointsModule.js';
 import { ApiError } from '@/server/api/error.js';
 import type { ChannelsRepository, ClipNotesRepository, ClipsRepository, MiChannel, MiNote, MiUser, NoteThreadMutingsRepository, NotesRepository, PollVotesRepository, UserNotePiningsRepository, UsersRepository } from '@/models/_.js';
 import type { MiLocalUser } from '@/models/User.js';
 import { mulberry32, prefixSpan, prefixStart, time2000 } from '../lib/seed.js';
 import { bootstrap, captureNow, emit, installHandlers, settled } from './common.js';
+import { EndpointsModule, createEndpoint } from './endpoints.js';
 import type { SeedModel } from '../lib/seed.js';
 import type { DataSource } from 'typeorm';
-
-type Endpoint = { exec: (params: Record<string, unknown>, user: MiLocalUser, token: null) => Promise<unknown> };
 
 type Args = Record<string, unknown>;
 
@@ -112,10 +110,10 @@ try {
 	const userNotePiningsRepository = app.get<UserNotePiningsRepository>(DI.userNotePiningsRepository);
 	const pollVotesRepository = app.get<PollVotesRepository>(DI.pollVotesRepository);
 	const noteThreadMutingsRepository = app.get<NoteThreadMutingsRepository>(DI.noteThreadMutingsRepository);
-	const favoritesCreate = app.get<Endpoint>('ep:notes/favorites/create');
-	const favoritesDelete = app.get<Endpoint>('ep:notes/favorites/delete');
-	const threadMutingCreate = app.get<Endpoint>('ep:notes/thread-muting/create');
-	const threadMutingDelete = app.get<Endpoint>('ep:notes/thread-muting/delete');
+	const favoritesCreate = await createEndpoint(app, 'notes/favorites/create');
+	const favoritesDelete = await createEndpoint(app, 'notes/favorites/delete');
+	const threadMutingCreate = await createEndpoint(app, 'notes/thread-muting/create');
+	const threadMutingDelete = await createEndpoint(app, 'notes/thread-muting/delete');
 
 	const special = new Set(model.special.noteIds);
 	const specialUsers = new Set(model.special.userIds);

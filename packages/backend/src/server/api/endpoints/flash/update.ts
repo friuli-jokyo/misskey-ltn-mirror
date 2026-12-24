@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import ms from 'ms';
 import { Inject, Injectable } from '@nestjs/common';
 import type { FlashsRepository } from '@/models/_.js';
@@ -51,6 +52,7 @@ export const paramDef = {
 			type: 'string',
 		} },
 		visibility: { type: 'string', enum: ['public', 'private'] },
+		isShownInFeed: { type: 'boolean' },
 	},
 	required: ['flashId'],
 } as const;
@@ -71,13 +73,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw new ApiError(meta.errors.accessDenied);
 			}
 
+			const { flashId, isShownInFeed, ...work } = Object.fromEntries(Object.entries(ps).filter(([key]) => Object.hasOwn(paramDef.properties, key))) as typeof ps;
+
 			await this.flashsRepository.update(flash.id, {
-				updatedAt: new Date(),
-				...Object.fromEntries(
-					Object.entries(ps).filter(
-						([key, val]) => (key !== 'flashId') && Object.hasOwn(paramDef.properties, key),
-					),
-				),
+				updatedAt: isDeepStrictEqual({ ...flash, ...work }, { ...flash }) ? flash.updatedAt : new Date(),
+				...work,
+				isShownInFeed,
 				...(ps.title !== undefined || ps.summary !== undefined ? {
 					emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [ps.title ?? flash.title, ps.summary ?? flash.summary]),
 				} : {}),

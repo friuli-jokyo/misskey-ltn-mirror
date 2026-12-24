@@ -38,6 +38,7 @@ import type { PageHeaderItem } from '@/types/page-header.js';
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { closeFeedUpdate } from '@/utility/feed.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
@@ -85,6 +86,10 @@ watch(() => props.clipId, async () => {
 
 provide('currentClip', clip);
 
+watch(clip, opened => {
+	if (opened?.lastClippedAt != null) closeFeedUpdate(opened.id, opened.lastClippedAt);
+}, { immediate: true });
+
 function favorite() {
 	os.apiWithDialog('clips/favorite', {
 		clipId: props.clipId,
@@ -131,11 +136,17 @@ const headerActions = computed<PageHeaderItem[] | null>(() => clip.value && isOw
 				label: i18n.ts.public,
 				default: clip.value.isPublic,
 			},
+			isShownInFeed: {
+				type: 'boolean',
+				label: i18n.ts._feed.showUpdates,
+				default: clip.value.isShownInFeed,
+				hidden: !$i?.policies.canAppearInFeed,
+			},
 		});
 
 		if (canceled) return;
 
-		os.apiWithDialog('clips/update', {
+		clip.value = await os.apiWithDialog('clips/update', {
 			clipId: clip.value.id,
 			...result,
 		});

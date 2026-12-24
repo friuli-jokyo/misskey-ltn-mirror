@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
 import { type FastifyServerOptions } from 'fastify';
+import type { webcrypto } from 'node:crypto';
 import type * as Sentry from '@sentry/node';
 import type * as SentryVue from '@sentry/vue';
 import type { RedisOptions as IoRedisRedisOptions } from 'ioredis';
@@ -131,6 +132,25 @@ type Source = {
 		liveTable?: PartitionMigrationLiveTable;
 		dropOldTables?: boolean;
 	};
+
+	games?: GamesConfig;
+};
+
+export type GamesConfig = {
+	socket: string;
+	records?: string;
+	relay: SelfHostedRelayConfig | { cloudflare: CloudflareRelayConfig };
+};
+
+export type SelfHostedRelayConfig = {
+	url: string;
+	internalUrl?: string;
+	key: webcrypto.JsonWebKey & { kid?: string };
+};
+
+export type CloudflareRelayConfig = {
+	account: string;
+	token: string;
 };
 
 export type Config = {
@@ -232,6 +252,7 @@ export type Config = {
 		liveTable: PartitionMigrationLiveTable;
 		dropOldTables: boolean;
 	};
+	games: GamesConfig | undefined;
 };
 
 export type FulltextSearchProvider = 'auto' | 'sqlLike' | 'sqlPgroonga' | 'meilisearch';
@@ -363,6 +384,7 @@ export function loadConfig(): Config {
 			liveTable: parsePartitionMigrationLiveTable(config.partitionMigration?.liveTable),
 			dropOldTables: parsePartitionMigrationDropOldTables(config.partitionMigration?.dropOldTables),
 		},
+		games: config.games,
 	};
 }
 

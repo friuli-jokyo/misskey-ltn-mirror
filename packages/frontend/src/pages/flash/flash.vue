@@ -73,6 +73,7 @@ import MkButton from '@/components/MkButton.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+import { closeFeedUpdate } from '@/utility/feed.js';
 import { definePage } from '@/page.js';
 import MkAsUi from '@/components/MkAsUi.vue';
 import { registerAsUiLib } from '@/aiscript/ui.js';
@@ -98,6 +99,7 @@ function fetchFlash() {
 		flashId: props.id,
 	}).then(_flash => {
 		flash.value = _flash;
+		closeFeedUpdate(_flash.id, _flash.updatedAt);
 	}).catch(err => {
 		error.value = err;
 	});

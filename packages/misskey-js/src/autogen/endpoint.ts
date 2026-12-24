@@ -333,8 +333,6 @@ import type {
 	DriveFoldersUpdateResponse,
 	DriveStreamRequest,
 	DriveStreamResponse,
-	EmailAddressAvailableRequest,
-	EmailAddressAvailableResponse,
 	EmojiRequest,
 	EmojiResponse,
 	EmojisResponse,
@@ -391,6 +389,8 @@ import type {
 	FederationUpdateRemoteUserRequest,
 	FederationUsersRequest,
 	FederationUsersResponse,
+	FeedUpdatesRequest,
+	FeedUpdatesResponse,
 	FetchExternalResourcesRequest,
 	FetchExternalResourcesResponse,
 	FetchRssRequest,
@@ -444,6 +444,15 @@ import type {
 	GalleryPostsUnlikeRequest,
 	GalleryPostsUpdateRequest,
 	GalleryPostsUpdateResponse,
+	GamesCreateRequest,
+	GamesCreateResponse,
+	GamesInviteRequest,
+	GamesJoinRequest,
+	GamesJoinResponse,
+	GamesLeaveRequest,
+	GamesRefreshRequest,
+	GamesRoomsRequest,
+	GamesRoomsResponse,
 	GetAvatarDecorationsResponse,
 	GetOnlineUsersCountResponse,
 	HashtagsListRequest,
@@ -944,7 +953,6 @@ export type Endpoints = {
 	'drive/folders/show': { req: DriveFoldersShowRequest; res: DriveFoldersShowResponse };
 	'drive/folders/update': { req: DriveFoldersUpdateRequest; res: DriveFoldersUpdateResponse };
 	'drive/stream': { req: DriveStreamRequest; res: DriveStreamResponse };
-	'email-address/available': { req: EmailAddressAvailableRequest; res: EmailAddressAvailableResponse };
 	'emoji': { req: EmojiRequest; res: EmojiResponse };
 	'emojis': { req: EmptyRequest; res: EmojisResponse };
 	'endpoint': { req: EndpointRequest; res: EndpointResponse };
@@ -983,6 +991,7 @@ export type Endpoints = {
 	'federation/stats': { req: FederationStatsRequest; res: FederationStatsResponse };
 	'federation/update-remote-user': { req: FederationUpdateRemoteUserRequest; res: EmptyResponse };
 	'federation/users': { req: FederationUsersRequest; res: FederationUsersResponse };
+	'feed/updates': { req: FeedUpdatesRequest; res: FeedUpdatesResponse };
 	'fetch-external-resources': { req: FetchExternalResourcesRequest; res: FetchExternalResourcesResponse };
 	'fetch-rss': { req: FetchRssRequest; res: FetchRssResponse };
 	'flash/create': { req: FlashCreateRequest; res: FlashCreateResponse };
@@ -1015,6 +1024,12 @@ export type Endpoints = {
 	'gallery/posts/show': { req: GalleryPostsShowRequest; res: GalleryPostsShowResponse };
 	'gallery/posts/unlike': { req: GalleryPostsUnlikeRequest; res: EmptyResponse };
 	'gallery/posts/update': { req: GalleryPostsUpdateRequest; res: GalleryPostsUpdateResponse };
+	'games/create': { req: GamesCreateRequest; res: GamesCreateResponse };
+	'games/invite': { req: GamesInviteRequest; res: EmptyResponse };
+	'games/join': { req: GamesJoinRequest; res: GamesJoinResponse };
+	'games/leave': { req: GamesLeaveRequest; res: EmptyResponse };
+	'games/refresh': { req: GamesRefreshRequest; res: EmptyResponse };
+	'games/rooms': { req: GamesRoomsRequest; res: GamesRoomsResponse };
 	'get-avatar-decorations': { req: EmptyRequest; res: GetAvatarDecorationsResponse };
 	'get-online-users-count': { req: EmptyRequest; res: GetOnlineUsersCountResponse };
 	'hashtags/list': { req: HashtagsListRequest; res: HashtagsListResponse };

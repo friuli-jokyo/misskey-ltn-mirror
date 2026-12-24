@@ -561,7 +561,6 @@ describe('Note parent link', () => {
 				createdAt: new Date(t - 1000),
 				text: `@${muting.username} @${notMuting.username} reply`,
 				reply: parent,
-				localOnly: true,
 				apMentions: [muting, notMuting],
 				apHashtags: [],
 				apEmojis: {},
@@ -569,7 +568,7 @@ describe('Note parent link', () => {
 
 			expect(reply.replyId).toBe(UNREFERENCEABLE_NOTE_ID);
 			expect(reply.threadId).toBeNull();
-			await vi.waitFor(() => expect(createNotification).toHaveBeenCalledWith(notMuting.id, 'mention', { noteId: reply.id }, local.id), { timeout: 10_000 });
+			await vi.waitFor(() => expect(createNotification).toHaveBeenCalledWith(notMuting.id, 'mention', { noteId: reply.id }, local.id, expect.objectContaining({ id: reply.id })), { timeout: 10_000 });
 			expect(createNotification.mock.calls.map(([notifieeId]) => notifieeId)).not.toContain(muting.id);
 		});
 	});
@@ -933,7 +932,7 @@ describe('Note parent link', () => {
 			}, false);
 
 			expect(reply.threadId).toBe(root.id);
-			await vi.waitFor(() => expect(createNotification).toHaveBeenCalledWith(mentioned.id, 'mention', { noteId: reply.id }, remote.id), { timeout: 10_000 });
+			await vi.waitFor(() => expect(createNotification).toHaveBeenCalledWith(mentioned.id, 'mention', { noteId: reply.id }, remote.id, expect.objectContaining({ id: reply.id })), { timeout: 10_000 });
 			expect(createNotification.mock.calls.map(([notifieeId]) => notifieeId)).not.toContain(author.id);
 		});
 	});

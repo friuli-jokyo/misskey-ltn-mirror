@@ -59,6 +59,10 @@ export const packedClipSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		isShownInFeed: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		favoritedCount: {
 			type: 'number',
 			optional: false, nullable: false,

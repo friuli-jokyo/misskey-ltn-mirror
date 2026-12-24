@@ -59,6 +59,11 @@ export class MiFlash {
 	})
 	public permissions: string[];
 
+	@Column('boolean', {
+		default: false,
+	})
+	public isShownInFeed: boolean;
+
 	@Column('integer', {
 		default: 0,
 	})

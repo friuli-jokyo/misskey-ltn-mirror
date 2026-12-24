@@ -53,6 +53,9 @@ describe(normalizeClass.name, () => {
 		expect(normalizeClass(parseExpression('({ a: true, b: "c", ...({ d: true }) })'))).toBe('a b d');
 		expect(normalizeClass(parseExpression('({ a: true, [b]: "c" })'))).toBeNull();
 		expect(normalizeClass(parseExpression('({ a: true, b: false, c: !false, d: !!0 })'))).toBe('a c');
+		expect(normalizeClass(parseExpression('({ a: true, b: !c })'))).toBeNull();
+		expect(normalizeClass(parseExpression('({ a: true, b: !!c })'))).toBeNull();
+		expect(normalizeClass(parseExpression('({ a: undefined, b: !undefined, c: !!NaN })'))).toBe('b');
 	});
 });
 

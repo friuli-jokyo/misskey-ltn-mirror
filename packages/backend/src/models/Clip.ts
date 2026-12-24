@@ -47,6 +47,11 @@ export class MiClip {
 	})
 	public isPublic: boolean;
 
+	@Column('boolean', {
+		default: false,
+	})
+	public isShownInFeed: boolean;
+
 	@Column('varchar', {
 		length: 2048, nullable: true,
 		comment: 'The description of the Clip.',

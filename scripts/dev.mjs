@@ -278,6 +278,12 @@ try {
 		stderr: process.stderr,
 	});
 
+	startChildProcess('pnpm', ['--filter', 'misskey-games', 'watch', '--no-clean'], {
+		cwd: _dirname + '/../',
+		stdout: process.stdout,
+		stderr: process.stderr,
+	});
+
 	startChildProcess('pnpm', ['--filter', 'misskey-bubble-game', 'watch', '--no-clean'], {
 		cwd: _dirname + '/../',
 		stdout: process.stdout,

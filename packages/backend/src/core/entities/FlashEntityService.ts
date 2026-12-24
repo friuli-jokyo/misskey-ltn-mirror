@@ -61,6 +61,7 @@ export class FlashEntityService {
 			emojiIds: flash.emojiIds ?? undefined,
 			script: flash.script,
 			visibility: flash.visibility,
+			isShownInFeed: flash.isShownInFeed,
 			likedCount: flash.likedCount,
 			isLiked: isLiked,
 		};

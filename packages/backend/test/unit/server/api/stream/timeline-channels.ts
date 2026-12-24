@@ -108,7 +108,7 @@ const hybridTimeline: Opener = async (viewer, withReplies) => {
 const localTimeline: Opener = async (viewer, withReplies) => {
 	const { connection, subscriber, sent } = connect(viewer, following(viewer, withReplies));
 	const channel = new LocalTimelineChannel({ id: 'channel', connection }, metaService, roleService, noteEntityService, noteStreamingHidingService);
-	await channel.init({ withPromotes: false });
+	await channel.init({ withReplies, withPromotes: false });
 	return opened(channel, subscriber, sent);
 };
 

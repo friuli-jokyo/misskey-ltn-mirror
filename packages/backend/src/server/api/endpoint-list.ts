@@ -7,7 +7,7 @@
  * This file contains list of all endpoints exported as pathname of API endpoint
  *
  * When you add new endpoint, you should add it to this file.
- * This file is used to generate API documentation and EndpointsModule.
+ * This file is used to generate API documentation and the endpoint registry.
  */
 
 export * as 'admin/abuse-report/notification-recipient/create' from './endpoints/admin/abuse-report/notification-recipient/create.js';
@@ -205,12 +205,12 @@ export * as 'drive/folders/find' from './endpoints/drive/folders/find.js';
 export * as 'drive/folders/show' from './endpoints/drive/folders/show.js';
 export * as 'drive/folders/update' from './endpoints/drive/folders/update.js';
 export * as 'drive/stream' from './endpoints/drive/stream.js';
-export * as 'email-address/available' from './endpoints/email-address/available.js';
 export * as 'emoji' from './endpoints/emoji.js';
 export * as 'emojis' from './endpoints/emojis.js';
 export * as 'endpoint' from './endpoints/endpoint.js';
 export * as 'endpoints' from './endpoints/endpoints.js';
 export * as 'export-custom-emojis' from './endpoints/export-custom-emojis.js';
+export * as 'feed/updates' from './endpoints/feed/updates.js';
 export * as 'federation/followers' from './endpoints/federation/followers.js';
 export * as 'federation/following' from './endpoints/federation/following.js';
 export * as 'federation/instances' from './endpoints/federation/instances.js';
@@ -276,6 +276,12 @@ export * as 'gallery/posts/like' from './endpoints/gallery/posts/like.js';
 export * as 'gallery/posts/show' from './endpoints/gallery/posts/show.js';
 export * as 'gallery/posts/unlike' from './endpoints/gallery/posts/unlike.js';
 export * as 'gallery/posts/update' from './endpoints/gallery/posts/update.js';
+export * as 'games/create' from './endpoints/games/create.js';
+export * as 'games/invite' from './endpoints/games/invite.js';
+export * as 'games/join' from './endpoints/games/join.js';
+export * as 'games/leave' from './endpoints/games/leave.js';
+export * as 'games/refresh' from './endpoints/games/refresh.js';
+export * as 'games/rooms' from './endpoints/games/rooms.js';
 export * as 'get-avatar-decorations' from './endpoints/get-avatar-decorations.js';
 export * as 'get-online-users-count' from './endpoints/get-online-users-count.js';
 export * as 'hashtags/list' from './endpoints/hashtags/list.js';

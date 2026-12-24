@@ -278,6 +278,18 @@ export const packedRolePoliciesSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		canCreateGameRoom: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		canPlayGames: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		canAppearInFeed: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		driveCapacityMb: {
 			type: 'integer',
 			optional: false, nullable: false,

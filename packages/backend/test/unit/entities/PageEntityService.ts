@@ -49,6 +49,7 @@ function createPage(content: MiPage['content']): MiPage {
 		variables: [],
 		script: '',
 		visibility: 'public',
+		isShownInFeed: false,
 		visibleUserIds: [],
 		likedCount: 0,
 	};

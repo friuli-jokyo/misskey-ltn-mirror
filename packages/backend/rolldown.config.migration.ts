@@ -11,6 +11,7 @@ export default defineConfig({
 		writer: './test/migration/processes/writer.ts',
 		probe: './test/migration/processes/probe.ts',
 		schema: './test/migration/processes/schema.ts',
+		'gen-spec': './src/server/api/openapi/gen-spec.ts',
 	},
 	tsconfig: './test/tsconfig.json',
 	output: {

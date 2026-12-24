@@ -621,6 +621,22 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/drop-and-fusion.vue')),
 	loginRequired: true,
 }, {
+	path: '/daifugo',
+	component: page(() => import('@/pages/daifugo/index.vue')),
+	loginRequired: true,
+}, {
+	path: '/daifugo/r/:roomId',
+	component: page(() => import('@/pages/daifugo/room.vue')),
+	loginRequired: true,
+}, {
+	path: '/nerts',
+	component: page(() => import('@/pages/nerts/index.vue')),
+	loginRequired: true,
+}, {
+	path: '/nerts/r/:roomId',
+	component: page(() => import('@/pages/nerts/room.vue')),
+	loginRequired: true,
+}, {
 	path: '/reversi',
 	component: page(() => import('@/pages/reversi/index.vue')),
 	loginRequired: false,

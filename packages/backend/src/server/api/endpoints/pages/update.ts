@@ -79,6 +79,7 @@ export const paramDef = {
 		font: { type: 'string', enum: ['serif', 'sans-serif'] },
 		alignCenter: { type: 'boolean' },
 		hideTitleWhenPinned: { type: 'boolean' },
+		isShownInFeed: { type: 'boolean' },
 	},
 	required: ['pageId'],
 } as const;

@@ -50,6 +50,7 @@ const TARGET_DIRECTORIES = [
 	'packages/icons-subsetter/src',
 	'packages/misskey-bubble-game/src',
 	'packages/misskey-reversi/src',
+	'packages/misskey-games/src',
 	'packages/sw/src',
 	'scripts',
 ];

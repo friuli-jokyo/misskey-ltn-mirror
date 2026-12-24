@@ -120,6 +120,12 @@ export async function getNoteClipMenu(props: {
 					label: i18n.ts.public,
 					default: false,
 				},
+				isShownInFeed: {
+					type: 'boolean',
+					label: i18n.ts._feed.showUpdates,
+					default: $i?.policies.canAppearInFeed ?? false,
+					hidden: !$i?.policies.canAppearInFeed,
+				},
 			});
 			if (canceled) return;
 

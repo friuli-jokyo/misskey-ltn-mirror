@@ -8519,6 +8519,18 @@ export interface Locale extends ILocale {
              */
             "canCreateChannel": string;
             /**
+             * ゲームのルームの作成
+             */
+            "canCreateGameRoom": string;
+            /**
+             * ゲームのプレイ
+             */
+            "canPlayGames": string;
+            /**
+             * フィードへの掲載
+             */
+            "canAppearInFeed": string;
+            /**
              * アイコンデコレーションの最大取付個数
              */
             "avatarDecorationLimit": string;
@@ -11290,6 +11302,10 @@ export interface Locale extends ILocale {
          */
         "chatRoomInvitationReceived": string;
         /**
+         * ゲームに招待されました
+         */
+        "gameInvitationReceived": string;
+        /**
          * プッシュ通知の更新をしました
          */
         "emptyPushNotificationMessage": string;
@@ -11410,6 +11426,10 @@ export interface Locale extends ILocale {
              * ダイレクトメッセージのグループへ招待された
              */
             "chatRoomInvitationReceived": string;
+            /**
+             * ゲームに招待された
+             */
+            "gameInvitationReceived": string;
             /**
              * 実績の獲得
              */
@@ -12245,6 +12265,284 @@ export interface Locale extends ILocale {
          * 一部のクライアント設定で、季節を判定するために使用します。
          */
         "caption": string;
+    };
+    "_games": {
+        /**
+         * 投了しますか？ 対局はここで終わります。
+         */
+        "surrenderConfirm": string;
+        /**
+         * 別の対局に参加中です。そちらを投了して、この対局に入りますか？
+         */
+        "leaveOtherConfirm": string;
+        /**
+         * 対局が見つかりません。終了した可能性があります。
+         */
+        "roomNotFound": string;
+        /**
+         * 対局に接続できませんでした。
+         */
+        "cannotConnect": string;
+        /**
+         * このブラウザではこのゲームを遊べません。
+         */
+        "unsupported": string;
+        /**
+         * 自由参加
+         */
+        "freeParticipation": string;
+        /**
+         * オフにすると、対局に参加できるのは招待した人だけになります。観戦は誰でもできます。
+         */
+        "freeParticipationDescription": string;
+        /**
+         * この対局に参加できるのは、招待された人だけです。
+         */
+        "invitationRequired": string;
+        /**
+         * 観客席
+         */
+        "audience": string;
+        /**
+         * 観戦
+         */
+        "spectate": string;
+        /**
+         * オーナー
+         */
+        "owner": string;
+        /**
+         * 待たずに進む
+         */
+        "proceed": string;
+        /**
+         * 観客席に移す
+         */
+        "unseat": string;
+        /**
+         * 対戦相手を募集中
+         */
+        "waitingRooms": string;
+        /**
+         * あと {n} 人
+         */
+        "vacancies": ParameterizedString<"n">;
+        /**
+         * 退出
+         */
+        "leave": string;
+        /**
+         * 招待できませんでした。
+         */
+        "cannotInvite": string;
+    };
+    "_feed": {
+        /**
+         * フィードを表示
+         */
+        "show": string;
+        /**
+         * 更新をフィードに載せる
+         */
+        "showUpdates": string;
+    };
+    "_daifugo": {
+        /**
+         * 大富豪オークション
+         */
+        "daifugo": string;
+        "_rules": {
+            /**
+             * ブラインド
+             */
+            "blind": string;
+            /**
+             * 階段
+             */
+            "run": string;
+            /**
+             * 革命
+             */
+            "revolution": string;
+            /**
+             * イレブンバック
+             */
+            "elevenBack": string;
+            /**
+             * 8 切り
+             */
+            "eightCut": string;
+            /**
+             * 縛り
+             */
+            "binding": string;
+            /**
+             * スペ 3 返し
+             */
+            "spadeThree": string;
+            /**
+             * 反則上がり
+             */
+            "foul": string;
+            /**
+             * 都落ち
+             */
+            "dethroning": string;
+            /**
+             * カード交換
+             */
+            "exchange": string;
+        };
+        "_lessons": {
+            /**
+             * カードを押して選び、もう一度押すと出せます。
+             */
+            "select": string;
+            /**
+             * 左に伏せたカードは、誰にも配られていません。
+             */
+            "blind": string;
+            /**
+             * 好きなカードを出せます。
+             */
+            "any": string;
+            /**
+             * 同じ数字のカードは、まとめて出せます。
+             */
+            "together": string;
+            /**
+             * 同じマークで数字が 3 枚続いていれば、まとめて出せます。
+             */
+            "run": string;
+            /**
+             * このカードであがると、下の順位になります。
+             */
+            "foul": string;
+            /**
+             * 8 が出て場が流れました。誰でも出せます。
+             */
+            "cut": string;
+            /**
+             * 順番を待たずに、もっと強いカードを出せます。
+             */
+            "stronger": string;
+            /**
+             * 同じ枚数で、もっと強いカードを出せます。
+             */
+            "count": string;
+            /**
+             * 小さい数字ほど強くなっています。
+             */
+            "reversed": string;
+            /**
+             * 最初から同じマークが続いたので、そのマークだけ出せます。
+             */
+            "bound": string;
+            /**
+             * このジョーカーには、スペードの 3 で勝てます。
+             */
+            "spadeThree": string;
+            /**
+             * いまは、あなただけが出せます。
+             */
+            "priority": string;
+            /**
+             * いまは、最後に出した人だけが出せます。
+             */
+            "reserved": string;
+            /**
+             * 相手も、もっと強いカードを出してきます。
+             */
+            "covered": string;
+            /**
+             * 誰も出さないと、5 秒で場が流れます。
+             */
+            "clearing": string;
+            /**
+             * 残りの人が、続きの順位を決めています。
+             */
+            "out": string;
+            /**
+             * 相手が先にあがったので、最下位になりました。
+             */
+            "dethroned": string;
+            /**
+             * 自分より下の順位の人数が、点になります。誰かが {n} 点に届くと終わります。
+             */
+            "points": ParameterizedString<"n">;
+            /**
+             * 合計の点が一番高い人が勝ちます。
+             */
+            "victory": string;
+            /**
+             * 好きなカードを 2 枚渡せます。
+             */
+            "give": string;
+            /**
+             * 強いカードが 2 枚、1 位の人に渡りました。
+             */
+            "given": string;
+            /**
+             * 1 位と最下位の人が、カードを交換しています。
+             */
+            "exchange": string;
+        };
+    };
+    "_nerts": {
+        /**
+         * ナーツ
+         */
+        "nerts": string;
+        /**
+         * 手詰まり
+         */
+        "stuck": string;
+        /**
+         * {device}の推奨人数は {n} 人までです。この人数ではカードが小さくなり、操作しにくくなります。
+         */
+        "exceedsRecommendedSize": ParameterizedString<"device" | "n">;
+        "_lessons": {
+            /**
+             * A は中央に出せます。
+             */
+            "ace": string;
+            /**
+             * 相手も同じ場所に出してきます。
+             */
+            "other": string;
+            /**
+             * 続きの数を、同じマークで重ねます。相手のカードにも重ねられます。
+             */
+            "build": string;
+            /**
+             * 手前の列には、赤と黒を交互に、1 つ小さい数を重ねます。
+             */
+            "column": string;
+            /**
+             * 山札を押すと 3 枚めくれます。
+             */
+            "turn": string;
+            /**
+             * めくったカードは、一番上から使えます。
+             */
+            "waste": string;
+            /**
+             * 左の山を空にしましょう。
+             */
+            "empty": string;
+            /**
+             * 左の山が空になったら「ナーツ」を宣言できます。
+             */
+            "call": string;
+            /**
+             * 中央に出したカードは +1 点、左の山に残ったカードは −2 点です。
+             */
+            "points": string;
+            /**
+             * 100 点以上で 1 位になった人が勝ちます。
+             */
+            "victory": string;
+        };
     };
     "_reversi": {
         /**
@@ -13761,6 +14059,10 @@ export interface Locale extends ILocale {
              * 彩度
              */
             "saturation": string;
+            /**
+             * ホワイトバランス
+             */
+            "whiteBalance": string;
             /**
              * 最大値
              */

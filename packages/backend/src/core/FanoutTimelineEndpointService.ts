@@ -88,6 +88,7 @@ export class FanoutTimelineEndpointService {
 
 		if (!shouldFallbackToDb) {
 			let filter = ps.noteFilter ?? (_note => true) as NoteFilter;
+			let hiddenUserIds: ReadonlySet<string> = new Set();
 
 			if (ps.alwaysIncludeMyNotes && ps.me) {
 				const me = ps.me;
@@ -125,6 +126,8 @@ export class FanoutTimelineEndpointService {
 					this.cacheService.userProfileCache.fetch(me.id).then(p => new Set(p.mutedInstances)),
 					this.channelMutingService.mutingChannelsCache.fetch(me.id),
 				]);
+
+				hiddenUserIds = userIdsWhoBlockingMe.union(userIdsWhoMeMuting);
 
 				const parentFilter = filter;
 				filter = (note) => {
@@ -189,7 +192,7 @@ export class FanoutTimelineEndpointService {
 
 				readFromRedis += noteIds.length;
 
-				const gotFromDb = await this.getAndFilterFromDb(noteIds, filter, idCompare);
+				const gotFromDb = await this.getAndFilterFromDb(noteIds, filter, hiddenUserIds, idCompare);
 				redisTimeline.push(...gotFromDb);
 				lastSuccessfulRate = gotFromDb.length / noteIds.length;
 
@@ -217,7 +220,7 @@ export class FanoutTimelineEndpointService {
 		return await ps.dbFallback(ps.untilId, ps.sinceId, ps.limit);
 	}
 
-	private async getAndFilterFromDb(noteIds: string[], noteFilter: NoteFilter, idCompare: (a: string, b: string) => number): Promise<MiNote[]> {
+	private async getAndFilterFromDb(noteIds: string[], noteFilter: NoteFilter, hiddenUserIds: ReadonlySet<string>, idCompare: (a: string, b: string) => number): Promise<MiNote[]> {
 		const query = this.notesRepository.createQueryBuilder('note')
 			.where('note.id IN (:...noteIds)', { noteIds: noteIds })
 			.innerJoinAndSelect('note.user', 'user')
@@ -225,6 +228,7 @@ export class FanoutTimelineEndpointService {
 
 		const fetchedNotes = await query.getMany();
 		await this.queryService.attachReplyAndRenote(fetchedNotes);
+		await this.queryService.attachReplyAndRenote(fetchedNotes.flatMap(({ renote }) => renote != null && [renote.replyUserId, renote.renoteUserId].some(id => id != null && hiddenUserIds.has(id)) ? [renote] : []));
 
 		const notes = fetchedNotes.filter(noteFilter);
 
