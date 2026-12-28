@@ -16,44 +16,62 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
+                  ref: ${{ github.event.repository.default_branch }}
             - name: Check repo version
               id: set_repo_version
               env:
                   WORKSPACE: ${{ github.workspace }}
               run: |
-                  repo_version=$(jq -r '.version' "$WORKSPACE/package.json")
+                  repo_version=$(jq -er '.version | strings | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+-ltn\\.[0-9]+$"))' "$WORKSPACE/package.json")
                   echo "repo_version=$repo_version" >> $GITHUB_ENV
                   echo "repo_version=$repo_version"
             - name: Check LTN version
               id: set_ltn_version
               run: |
-                  ltn_version=$(curl -X POST -s https://live-theater.net/api/meta -H 'Content-Type: application/json' -d '{"detail":false}' | jq -r '.version')
+                  ltn_version=$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 30 --request POST https://live-theater.net/api/meta -H 'Content-Type: application/json' -d '{"detail":false}' | jq -er '.version | strings | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+-ltn\\.[0-9]+$"))')
                   echo "ltn_version=$ltn_version" >> $GITHUB_ENV
                   echo "ltn_version=$ltn_version"
-            - name: Fetch and extract new files
+            - name: Check for existing sync pull request
+              id: find_pr
               if: env.repo_version != env.ltn_version
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  LTN_VERSION: ${{ env.ltn_version }}
+              run: |
+                  branch="sync/ltn-${LTN_VERSION}"
+                  pr_number=$(gh pr list --head "$branch" --state all --json number --jq '.[0].number // empty')
+                  echo "number=$pr_number" >> "$GITHUB_OUTPUT"
+            - name: Fetch and extract new files
+              if: env.repo_version != env.ltn_version && steps.find_pr.outputs.number == ''
               env:
                   WORKSPACE: ${{ github.workspace }}
                   LTN_VERSION: ${{ env.ltn_version }}
               run: |
-                  find . -type f -not \( -path './.git/*' -o -path './.github/workflows/*' -o -path ./.gitignore \) | xargs rm -rf
-                  cd ~
-                  curl -sL "https://live-theater.net/tarball/misskey-${LTN_VERSION}.tar.gz" > "${LTN_VERSION}.tar.gz"
-                  mkdir "${LTN_VERSION}" && tar -xf "${LTN_VERSION}.tar.gz" -C "${LTN_VERSION}" && cd "${LTN_VERSION}"
+                  archive="$RUNNER_TEMP/misskey-${LTN_VERSION}.tar.gz"
+                  extract_dir="$RUNNER_TEMP/misskey-${LTN_VERSION}"
+                  curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 120 "https://live-theater.net/tarball/misskey-${LTN_VERSION}.tar.gz" --output "$archive"
+                  mkdir "$extract_dir"
+                  tar -xf "$archive" -C "$extract_dir"
+                  cd "$extract_dir"
                   rm -rf .git
                   mv .github/workflows .github/workflows_orig || echo 'No workflows file'
                   mv .github/dependabot.yml .github/dependabot_orig.yml || echo 'No dependabot file'
                   shopt -s dotglob
-                  cp -r * -t "$WORKSPACE"
-                  cd "$WORKSPACE"
-            - name: Commit and Push
-              if: env.repo_version != env.ltn_version
-              id: CaP
+                  find "$WORKSPACE" -type f -not -path "$WORKSPACE/.git/*" -not -path "$WORKSPACE/.github/workflows/*" -not -path "$WORKSPACE/.gitignore" -delete
+                  cp -r -- * "$WORKSPACE"
+            - name: Create sync pull request
+              if: env.repo_version != env.ltn_version && steps.find_pr.outputs.number == ''
               env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  LTN_VERSION: ${{ env.ltn_version }}
+                  BASE_BRANCH: ${{ github.event.repository.default_branch }}
               run: |
                   git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
                   git config --local user.name "github-actions[bot]"
+                  gh auth setup-git
+                  branch="sync/ltn-${LTN_VERSION}"
+                  git switch --create "$branch"
                   git add -A
-                  git commit -m "$ltn_version"
-                  git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:${GITHUB_REF_NAME}
+                  git commit -m "Sync LTN version ${LTN_VERSION}"
+                  git push origin "HEAD:refs/heads/${branch}"
+                  gh pr create --base "$BASE_BRANCH" --head "$branch" --title "Sync LTN version ${LTN_VERSION}" --body "Update the mirrored files to LTN version ${LTN_VERSION}."
