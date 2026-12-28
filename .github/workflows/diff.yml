@@ -10,7 +10,6 @@ jobs:
         timeout-minutes: 5
         permissions:
             contents: write
-            pull-requests: write
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,21 +28,10 @@ jobs:
               id: set_ltn_version
               run: |
                   ltn_version=$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 30 --request POST https://live-theater.net/api/meta -H 'Content-Type: application/json' -d '{"detail":false}' | jq -er '.version | strings | select(test("^[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$"))')
-                  git check-ref-format --branch "sync/ltn-${ltn_version}" > /dev/null
                   echo "ltn_version=$ltn_version" >> $GITHUB_ENV
                   echo "ltn_version=$ltn_version"
-            - name: Check for existing sync pull request
-              id: find_pr
-              if: env.repo_version != env.ltn_version
-              env:
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  LTN_VERSION: ${{ env.ltn_version }}
-              run: |
-                  branch="sync/ltn-${LTN_VERSION}"
-                  pr_number=$(gh pr list --head "$branch" --state all --json number --jq '.[0].number // empty')
-                  echo "number=$pr_number" >> "$GITHUB_OUTPUT"
             - name: Fetch and extract new files
-              if: env.repo_version != env.ltn_version && steps.find_pr.outputs.number == ''
+              if: env.repo_version != env.ltn_version
               env:
                   WORKSPACE: ${{ github.workspace }}
                   LTN_VERSION: ${{ env.ltn_version }}
@@ -60,8 +48,8 @@ jobs:
                   shopt -s dotglob
                   find "$WORKSPACE" -type f -not -path "$WORKSPACE/.git/*" -not -path "$WORKSPACE/.github/workflows/*" -not -path "$WORKSPACE/.gitignore" -delete
                   cp -r -- * "$WORKSPACE"
-            - name: Create sync pull request
-              if: env.repo_version != env.ltn_version && steps.find_pr.outputs.number == ''
+            - name: Commit and push
+              if: env.repo_version != env.ltn_version
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   LTN_VERSION: ${{ env.ltn_version }}
@@ -70,9 +58,6 @@ jobs:
                   git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
                   git config --local user.name "github-actions[bot]"
                   gh auth setup-git
-                  branch="sync/ltn-${LTN_VERSION}"
-                  git switch --create "$branch"
                   git add -A
                   git commit -m "Sync LTN version ${LTN_VERSION}"
-                  git push origin "HEAD:refs/heads/${branch}"
-                  gh pr create --base "$BASE_BRANCH" --head "$branch" --title "Sync LTN version ${LTN_VERSION}" --body "Update the mirrored files to LTN version ${LTN_VERSION}."
+                  git push origin "HEAD:refs/heads/${BASE_BRANCH}"
