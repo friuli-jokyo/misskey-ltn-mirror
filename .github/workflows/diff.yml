@@ -22,13 +22,14 @@ jobs:
               env:
                   WORKSPACE: ${{ github.workspace }}
               run: |
-                  repo_version=$(jq -er '.version | strings | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+-ltn\\.[0-9]+$"))' "$WORKSPACE/package.json")
+                  repo_version=$(jq -er '.version | strings | select(test("^[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$"))' "$WORKSPACE/package.json")
                   echo "repo_version=$repo_version" >> $GITHUB_ENV
                   echo "repo_version=$repo_version"
             - name: Check LTN version
               id: set_ltn_version
               run: |
-                  ltn_version=$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 30 --request POST https://live-theater.net/api/meta -H 'Content-Type: application/json' -d '{"detail":false}' | jq -er '.version | strings | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+-ltn\\.[0-9]+$"))')
+                  ltn_version=$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 30 --request POST https://live-theater.net/api/meta -H 'Content-Type: application/json' -d '{"detail":false}' | jq -er '.version | strings | select(test("^[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$"))')
+                  git check-ref-format --branch "sync/ltn-${ltn_version}" > /dev/null
                   echo "ltn_version=$ltn_version" >> $GITHUB_ENV
                   echo "ltn_version=$ltn_version"
             - name: Check for existing sync pull request
